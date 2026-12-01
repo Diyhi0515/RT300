@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Search, UserRoundSearch, X } from 'lucide-react'
 import { CargadorDiferido } from '@/shared/ui/Cargador'
+import { MarcoPanel } from '@/shared/ui/MarcoPanel'
 import { iniciales } from '../calculos'
 import { useClientes } from '../hooks'
 import type { ClienteRegistrado } from '../types'
@@ -54,8 +55,9 @@ export function ListadoClientes({ seleccionado, alElegir }: ListadoClientesProps
   return (
     <section
       aria-label="Listado de clientes"
-      className="min-w-0 space-y-3 rounded-3xl border border-line bg-surface p-4 shadow-[0_12px_32px_rgba(1,21,38,.06)] sm:p-5 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:space-y-0 lg:gap-3"
+      className="relative min-w-0 space-y-3 rounded-3xl bg-surface p-4 shadow-[0_12px_32px_rgba(1,21,38,.06)] sm:p-5 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:space-y-0 lg:gap-3"
     >
+      <MarcoPanel />
       <h2 className="flex items-center gap-2 text-sm font-bold">
         <UserRoundSearch className="size-4 text-club-primary" aria-hidden />
         Listado de clientes

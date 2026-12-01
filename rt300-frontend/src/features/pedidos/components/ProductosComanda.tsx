@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react'
+import { MarcoPanel } from '@/shared/ui/MarcoPanel'
+import { useState } from 'react'
 import { ChevronDown, LayoutGrid, ListFilter, Search, X } from 'lucide-react'
 import { usePlatos } from '../hooks'
 import { nombreLegible } from '../nombreLegible'
@@ -17,8 +18,9 @@ interface ProductosComandaProps {
   alCambiarBusqueda: (texto: string) => void
   alCambiarCantidad: (plato: Plato, delta: number) => void
   alVolver: () => void
-  lateral?: ReactNode
 }
+
+const SOBRANTE_MINIMO = 80
 
 export function ProductosComanda({
   seccion,
@@ -29,9 +31,9 @@ export function ProductosComanda({
   alCambiarBusqueda,
   alCambiarCantidad,
   alVolver,
-  lateral,
 }: ProductosComandaProps) {
   const [verSubsecciones, setVerSubsecciones] = useState(false)
+  const [compacto, setCompacto] = useState(false)
   const nombreSubseccion =
     subseccion === 0
       ? 'Subcategoría'
@@ -45,19 +47,26 @@ export function ProductosComanda({
   )
 
   return (
-    <section aria-label={`Productos de ${seccion.nombre}`}>
-      <div className="pb-3 pt-1 short:pb-2">
-        <div className="flex items-center gap-2.5 lg:gap-3.5">
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-club-pc to-club-tertiary text-white shadow-md shadow-club-pc/30 short:size-9 lg:size-12">
-            <IconoSeccion nombre={seccion.nombre} className="size-5" />
-          </span>
-          <h2 className="line-clamp-2 min-w-0 text-base font-extrabold uppercase leading-tight break-words sm:text-lg lg:text-2xl">
-            {nombreLegible(seccion.nombre)}
-          </h2>
+    <section
+      aria-label={`Productos de ${seccion.nombre}`}
+      className="md:flex md:h-full md:min-h-0 md:flex-col"
+    >
+      <div
+        className={`grid md:shrink-0 ${compacto ? 'md:-mb-3 md:grid-rows-[0fr] md:opacity-0 short:md:-mb-2' : 'grid-rows-[1fr]'}`}
+      >
+        <div className="min-h-0 overflow-hidden pb-3 pt-1 short:pb-2">
+          <div className="flex items-center gap-2.5 lg:gap-3.5">
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-club-pc to-club-tertiary text-white shadow-md shadow-club-pc/30 short:size-9 lg:size-12">
+              <IconoSeccion nombre={seccion.nombre} className="size-5" />
+            </span>
+            <h2 className="line-clamp-2 min-w-0 text-base font-extrabold uppercase leading-tight break-words sm:text-lg lg:text-2xl">
+              {nombreLegible(seccion.nombre)}
+            </h2>
+          </div>
         </div>
       </div>
 
-      <div className="sticky top-[calc(73px+var(--enc))] z-20 -mx-4 space-y-2 bg-bg px-4 pb-1 pt-1 short:top-[calc(57px+var(--enc))] short:space-y-1">
+      <div className="sticky top-[calc(73px+var(--enc))] z-20 -mx-4 space-y-2 bg-bg px-4 pb-1 pt-1 md:static md:mx-0 md:shrink-0 md:bg-transparent md:px-0 short:top-[calc(57px+var(--enc))] short:space-y-1">
         <div className="flex items-stretch gap-2">
           <label className="relative block min-w-0 flex-1">
             <span className="sr-only">Buscar en la categoría</span>
@@ -121,43 +130,52 @@ export function ProductosComanda({
         )}
       </div>
 
-      <div
-        className={`items-start [--fila:6.75rem] [--hdr:73px] [--pie:calc(env(safe-area-inset-bottom)+7.5rem)] md:grid md:h-[calc(var(--alto-app,100dvh)-var(--hdr)-var(--fila)-var(--pie)-var(--extra))] short:[--hdr:57px] short:[--pie:calc(env(safe-area-inset-bottom)+5rem)] short:[--fila:6.5rem] lg:[--fila:8.75rem] short:lg:[--fila:6.5rem] escritorio:[--pie:2rem] short:escritorio:[--pie:1rem] md:grid-cols-[minmax(0,1fr)_320px] max-lg:apaisado:md:grid-cols-[minmax(0,1fr)]! md:grid-rows-[minmax(0,1fr)] md:gap-4 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-5 min-[1400px]:grid-cols-[minmax(0,1fr)_420px] ${subseccion === 0 ? '[--extra:0rem]' : '[--extra:2rem] short:[--extra:1.75rem]'}`}
-      >
-        <ul className="rounded-3xl border border-line border-t-4 border-t-club-pc bg-surface p-3 shadow-[0_12px_32px_rgba(1,21,38,.06)] sm:p-3 grid min-w-0 grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] content-start md:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] max-lg:apaisado:pb-20 lg:grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] md:h-full md:overflow-y-auto md:overscroll-contain gap-2.5 lg:gap-3 short:gap-2">
-          {platos.isPending && (
-            <li className="col-span-full">
-              <CargadorDiferido label="Cargando productos..." className="py-14" />
-            </li>
-          )}
-          {platos.isError && (
-            <li role="alert" className="col-span-full py-10 text-center text-sm text-muted">
-              No se pudieron cargar los productos.{' '}
-              <button
-                type="button"
-                onClick={() => void platos.refetch()}
-                className="cursor-pointer font-bold text-primary underline"
-              >
-                Reintentar
-              </button>
-            </li>
-          )}
-          {platos.isSuccess && visibles.length === 0 && (
-            <li className="col-span-full py-10 text-center text-sm text-muted">
-              No hay productos que coincidan.
-            </li>
-          )}
-          {visibles.map((plato, i) => (
-            <TarjetaProducto
-              key={plato.id}
-              plato={plato}
-              cantidad={elegidos[plato.id]?.cantidad ?? 0}
-              indice={i}
-              alCambiarCantidad={alCambiarCantidad}
-            />
-          ))}
-        </ul>
-        {lateral}
+      <div className="md:min-h-0 md:flex-1">
+        <div className="relative min-w-0 rounded-3xl shadow-[0_12px_32px_rgba(1,21,38,.06)] md:h-full">
+          <ul
+            onScroll={(e) => {
+              const el = e.currentTarget
+              const sobrante = el.scrollHeight - el.clientHeight
+              setCompacto((actual) =>
+                actual ? el.scrollTop > 2 : el.scrollTop > 8 && sobrante > SOBRANTE_MINIMO,
+              )
+            }}
+            className="rounded-3xl bg-surface p-3 sm:p-3 grid min-w-0 grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] content-start md:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] max-lg:apaisado:pb-20 lg:grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] md:h-full md:overflow-y-auto md:overscroll-contain gap-2.5 lg:gap-3 short:gap-2"
+          >
+            {platos.isPending && (
+              <li className="col-span-full">
+                <CargadorDiferido label="Cargando productos..." className="py-14" />
+              </li>
+            )}
+            {platos.isError && (
+              <li role="alert" className="col-span-full py-10 text-center text-sm text-muted">
+                No se pudieron cargar los productos.{' '}
+                <button
+                  type="button"
+                  onClick={() => void platos.refetch()}
+                  className="cursor-pointer font-bold text-primary underline"
+                >
+                  Reintentar
+                </button>
+              </li>
+            )}
+            {platos.isSuccess && visibles.length === 0 && (
+              <li className="col-span-full py-10 text-center text-sm text-muted">
+                No hay productos que coincidan.
+              </li>
+            )}
+            {visibles.map((plato, i) => (
+              <TarjetaProducto
+                key={plato.id}
+                plato={plato}
+                cantidad={elegidos[plato.id]?.cantidad ?? 0}
+                indice={i}
+                alCambiarCantidad={alCambiarCantidad}
+              />
+            ))}
+          </ul>
+          <MarcoPanel />
+        </div>
       </div>
 
       <ModalSubsecciones

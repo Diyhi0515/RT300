@@ -1,5 +1,6 @@
+import { MarcoPanel } from '@/shared/ui/MarcoPanel'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ChevronUp, Hash, Send, Store } from 'lucide-react'
+import { ArrowLeft, ChevronUp, ClipboardList, Hash, Send, Store } from 'lucide-react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useSesion } from '@/features/auth'
 import { formatoMoneda } from '@/features/salon/formato'
@@ -219,21 +220,24 @@ function Contenido({ mesa, numero }: ContenidoProps) {
   const resumenLateral = (
     <aside
       aria-label="Resumen de la comanda"
-      className={`hidden overflow-hidden rounded-3xl border border-line bg-surface shadow-[0_12px_32px_rgba(1,21,38,.06)] md:flex md:flex-col max-lg:apaisado:md:hidden! ${
-        seccionElegida === null
-          ? 'md:h-[calc(var(--alto-app,100dvh)-var(--tope)-var(--pie))] md:self-end'
-          : 'md:max-h-full md:self-stretch'
-      }`}
+      className={`relative hidden overflow-hidden rounded-3xl bg-surface shadow-[0_12px_32px_rgba(1,21,38,.06)] md:flex md:min-h-0 md:flex-col max-lg:apaisado:md:hidden!`}
     >
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-gradient-to-r from-club-pc/10 to-transparent px-4 py-3 short:py-2">
-        <h2 className="text-sm font-extrabold">Resumen de la comanda</h2>
-        {cantidad > 0 && (
-          <span className="rounded-lg bg-primary px-2 py-1 text-[11px] font-bold text-white">
-            {etiquetaCantidad}
-          </span>
-        )}
-      </div>
       <ResumenComanda
+        encabezado={
+          <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-line bg-gradient-to-r from-club-pc/15 via-club-pc/5 to-transparent px-4 short:h-12">
+            <h2 className="flex min-w-0 items-center gap-2.5 text-sm font-extrabold">
+              <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-club-pc to-club-tertiary text-white shadow-md shadow-club-pc/30 short:size-7">
+                <ClipboardList className="size-4" aria-hidden />
+              </span>
+              <span className="truncate">Resumen de la comanda</span>
+            </h2>
+            {cantidad > 0 && (
+              <span className="shrink-0 rounded-lg bg-primary px-2 py-1 text-[11px] font-bold text-white">
+                {etiquetaCantidad}
+              </span>
+            )}
+          </div>
+        }
         items={items}
         total={total}
         enviando={envio.isPending}
@@ -246,11 +250,12 @@ function Contenido({ mesa, numero }: ContenidoProps) {
         alVaciar={() => setConfirmandoVaciar(true)}
         alEditar={(id, tipo) => setEdicion({ id, tipo })}
       />
+      <MarcoPanel />
     </aside>
   )
 
   return (
-    <div className="space-y-4 pb-28 [--enc:4.25rem] sm:space-y-5 sm:[--enc:4.75rem] md:pb-0 short:space-y-3 short:[--enc:3.5rem]">
+    <div className="space-y-4 pb-28 [--enc:4.25rem] sm:space-y-5 sm:[--enc:4.75rem] md:grid md:h-[calc(var(--alto-app,100dvh)-var(--tope)-var(--pie))] md:grid-cols-[minmax(0,1fr)_320px] md:grid-rows-[minmax(0,1fr)] md:gap-x-4 md:space-y-0 md:pb-0 md:[--pie:88px] md:[--tope:88px] lg:grid-cols-[minmax(0,1fr)_380px] min-[1400px]:grid-cols-[minmax(0,1fr)_420px] escritorio:md:[--pie:18px] short:space-y-3 short:[--enc:3.5rem] short:md:[--pie:76px] short:md:[--tope:72px] short:escritorio:md:[--pie:18px] max-lg:apaisado:md:grid-cols-[minmax(0,1fr)]!">
       {cantidad > 0 && (
         <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+84px)] z-30 animate-[subir_0.18s_ease-out] px-3 short:bottom-[calc(env(safe-area-inset-bottom)+56px)] md:hidden max-lg:apaisado:md:block!">
           <div className="mx-auto flex max-w-lg items-center gap-2 rounded-2xl border border-line bg-surface p-2 shadow-[0_10px_30px_rgba(1,21,38,.22)]">
@@ -283,53 +288,47 @@ function Contenido({ mesa, numero }: ContenidoProps) {
         </div>
       )}
 
-      <header className="sticky top-[73px] z-30 -mx-4 flex h-[var(--enc)] shrink-0 items-center bg-bg px-4 short:top-[57px]">
-        <div className="flex w-full items-center gap-3">
-          <Link
-            to="/pedidos"
-            onClick={(evento) => {
-              if (!items.length) {
-                mostrarMesa(mesa.codigo, mesa.areaId)
-                abrirCuenta(numero)
-                return
-              }
-              evento.preventDefault()
-              setConfirmandoSalida(true)
-            }}
-            aria-label="Volver a la mesa"
-            className="grid size-11 shrink-0 place-items-center rounded-xl border border-line bg-surface text-muted transition hover:border-club-pc/50 hover:text-fg active:scale-95"
-          >
-            <ArrowLeft className="size-5" />
-          </Link>
-          <div className="min-w-0 flex-1">
-            <h1 className="text-xl font-bold leading-tight tracking-[-0.02em] sm:text-[28px] short:text-xl">
-              Nueva comanda
-            </h1>
-            <p className="text-xs text-muted sm:text-sm">
-              Mesa {mesa.codigo} · Cuenta {numero}
-            </p>
+      <div className="min-w-0 space-y-4 sm:space-y-5 short:space-y-3 md:flex md:h-full md:min-h-0 md:flex-col md:space-y-0">
+        <header className="sticky top-[73px] z-30 -mx-4 flex h-[var(--enc)] shrink-0 items-center bg-bg px-4 md:static md:mx-0 md:px-0 short:top-[57px]">
+          <div className="flex w-full items-center gap-3">
+            <Link
+              to="/pedidos"
+              onClick={(evento) => {
+                if (!items.length) {
+                  mostrarMesa(mesa.codigo, mesa.areaId)
+                  abrirCuenta(numero)
+                  return
+                }
+                evento.preventDefault()
+                setConfirmandoSalida(true)
+              }}
+              aria-label="Volver a la mesa"
+              className="grid size-11 shrink-0 place-items-center rounded-xl border border-line bg-surface text-muted transition hover:border-club-pc/50 hover:text-fg active:scale-95"
+            >
+              <ArrowLeft className="size-5" />
+            </Link>
+            <div className="min-w-0 flex-1">
+              <h1 className="text-xl font-bold leading-tight tracking-[-0.02em] sm:text-[28px] short:text-xl">
+                Nueva comanda
+              </h1>
+              <p className="text-xs text-muted sm:text-sm">
+                Mesa {mesa.codigo} · Cuenta {numero}
+              </p>
+            </div>
+            <div className="hidden flex-wrap gap-2 text-xs font-bold md:flex max-lg:apaisado:md:hidden!">
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-club-pc/10 px-2.5 py-1.5 text-club-primary">
+                <Store className="size-3.5" aria-hidden />
+                {perfil?.local ?? 'Local'}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-club-pc/10 px-2.5 py-1.5 text-club-primary">
+                <Hash className="size-3.5" aria-hidden />
+                Mesa {mesa.codigo}
+              </span>
+            </div>
           </div>
-          <div className="hidden flex-wrap gap-2 text-xs font-bold md:flex max-lg:apaisado:md:hidden!">
-            <span className="inline-flex items-center gap-1.5 rounded-lg bg-club-pc/10 px-2.5 py-1.5 text-club-primary">
-              <Store className="size-3.5" aria-hidden />
-              {perfil?.local ?? 'Local'}
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-lg bg-club-pc/10 px-2.5 py-1.5 text-club-primary">
-              <Hash className="size-3.5" aria-hidden />
-              Mesa {mesa.codigo}
-            </span>
-          </div>
-        </div>
-      </header>
+        </header>
 
-      <div
-        className={
-          seccionElegida === null
-            ? '[--tope:calc(73px+var(--enc)+0.5rem)] [--pie:calc(env(safe-area-inset-bottom)+7.5rem)] escritorio:[--pie:2rem] short:[--tope:calc(57px+var(--enc)+0.5rem)] short:[--pie:calc(env(safe-area-inset-bottom)+5rem)] short:escritorio:[--pie:1rem] grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_320px] lg:grid-cols-[minmax(0,1fr)_380px] min-[1400px]:grid-cols-[minmax(0,1fr)_420px] max-lg:apaisado:md:grid-cols-[minmax(0,1fr)]!'
-            : ''
-        }
-      >
-        <div className="min-w-0">
+        <div className="min-w-0 md:min-h-0 md:flex-1">
           {seccionElegida === null ? (
             <CategoriasComanda
               secciones={secciones.data ?? []}
@@ -349,13 +348,12 @@ function Contenido({ mesa, numero }: ContenidoProps) {
               alCambiarBusqueda={setBusqueda}
               alCambiarCantidad={alCambiarCantidad}
               alVolver={() => setSeccionElegida(null)}
-              lateral={resumenLateral}
             />
           )}
         </div>
-
-        {seccionElegida === null && resumenLateral}
       </div>
+
+      {resumenLateral}
 
       <HojaInferior
         abierta={resumenAbierto}

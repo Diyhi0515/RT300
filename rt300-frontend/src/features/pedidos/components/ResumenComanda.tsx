@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { ChefHat, CirclePlus, House, Minus, NotebookPen, Plus, Trash2 } from 'lucide-react'
 import { formatoMoneda } from '@/features/salon/formato'
 import { totalExtras } from '../calculos'
@@ -18,6 +18,7 @@ interface ResumenComandaProps {
   alVaciar: () => void
   alEditar: (id: string, tipo: TipoEdicion) => void
   enfocado?: { id: string; n: number } | null
+  encabezado?: ReactNode
 }
 
 const DURACION_RESALTE_MS = 1200
@@ -26,8 +27,8 @@ const MARGEN_DESPLAZAMIENTO = 24
 const herramienta = (activa: boolean) =>
   `inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-[11px] font-bold transition active:scale-95 lg:h-9 lg:text-xs ${
     activa
-      ? 'border-primary/50 bg-primary/10 text-primary'
-      : 'border-line bg-surface text-muted hover:border-primary/50 hover:text-fg'
+      ? 'border-primary bg-primary/10 text-primary'
+      : 'border-club-pc/40 bg-club-pc/10 text-fg hover:border-club-pc/80'
   }`
 
 const paso =
@@ -45,6 +46,7 @@ export function ResumenComanda({
   alVaciar,
   alEditar,
   enfocado,
+  encabezado,
 }: ResumenComandaProps) {
   const lista = useRef<HTMLDivElement>(null)
 
@@ -79,11 +81,14 @@ export function ResumenComanda({
   }, [enfocado])
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="relative flex min-h-0 flex-1 flex-col">
       <div
         ref={lista}
-        className={`max-h-[27.5rem] flex min-h-0 flex-1 flex-col overflow-y-auto md:max-h-none short:max-h-none [mask-image:linear-gradient(to_bottom,black_calc(100%-18px),transparent)]`}
+        className={`max-h-[27.5rem] flex min-h-0 flex-1 flex-col overflow-y-auto md:max-h-none short:max-h-none [mask-image:linear-gradient(to_bottom,black_calc(100%-18px),transparent)] ${
+          encabezado ? '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden' : ''
+        }`}
       >
+        {encabezado}
         {items.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-10 text-center short:py-4">
             <span className="grid size-14 place-items-center rounded-2xl bg-primary/10 text-primary short:size-10">
@@ -94,11 +99,14 @@ export function ResumenComanda({
           </div>
         ) : (
           <>
-            <div className="flex shrink-0 items-center justify-end px-3 pt-2.5 short:pt-1.5">
+            <div className="flex shrink-0 items-center justify-between gap-2 px-3 pt-3 short:pt-2">
+              <span className="text-[11px] font-bold uppercase tracking-wide text-muted">
+                Productos agregados
+              </span>
               <button
                 type="button"
                 onClick={alVaciar}
-                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold text-danger transition hover:bg-danger/10 active:scale-95"
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-xs font-bold text-danger transition hover:bg-danger/10 active:scale-95"
               >
                 <Trash2 className="size-3.5" aria-hidden />
                 Vaciar comanda
@@ -111,7 +119,7 @@ export function ResumenComanda({
                   <li
                     key={plato.id}
                     data-producto={plato.id}
-                    className="rounded-xl border border-line bg-bg/60 p-2.5 transition-colors duration-300 data-[resaltado=si]:border-primary data-[resaltado=si]:bg-primary/10 short:p-2"
+                    className="rounded-xl border-2 border-club-pc/35 bg-club-pc/5 p-2.5 transition-colors duration-300 data-[resaltado=si]:border-primary data-[resaltado=si]:bg-primary/10 short:p-2"
                   >
                     <p className="line-clamp-2 text-sm font-bold uppercase leading-tight [overflow-wrap:anywhere] lg:text-base short:lg:text-sm">
                       {plato.nombre}

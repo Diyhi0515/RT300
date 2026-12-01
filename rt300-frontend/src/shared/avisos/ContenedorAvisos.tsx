@@ -16,7 +16,7 @@ export function ContenedorAvisos() {
         tone={notice?.tone ?? 'info'}
         title={notice?.title ?? ''}
         message={notice?.message}
-        duration={notice?.duration ?? 3000}
+        duration={notice?.duration ?? 1500}
         noticeId={notice?.id ?? 0}
         icon={notice?.icon}
         progress={notice?.progress}

@@ -7,9 +7,10 @@ import { CargadorDiferido } from '@/shared/ui/Cargador'
 
 interface PanelMesaProps {
   cerrable?: boolean
+  tinte?: boolean
 }
 
-export function PanelMesa({ cerrable = false }: PanelMesaProps) {
+export function PanelMesa({ cerrable = false, tinte = true }: PanelMesaProps) {
   const seleccionada = usePedidos((s) => s.seleccionada)
   const { mesa, cargandoCuentas } = useMesaDetalle(seleccionada)
 
@@ -22,7 +23,7 @@ export function PanelMesa({ cerrable = false }: PanelMesaProps) {
       key={mesa.codigo}
       className="flex min-h-full animate-[entrar-lado_0.18s_ease-out] flex-col"
     >
-      <CabeceraMesa mesa={mesa} cerrable={cerrable} />
+      <CabeceraMesa mesa={mesa} cerrable={cerrable} tinte={tinte} />
       {!ocupada ? (
         <FormularioOcupar key={mesa.estado} mesa={mesa} />
       ) : cargandoCuentas ? (

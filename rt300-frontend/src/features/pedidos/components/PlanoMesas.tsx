@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { LayoutGrid, Map as IconoPlano, MousePointerClick, Rows3 } from 'lucide-react'
 import { LayoutGroup, MotionConfig } from 'motion/react'
 import { useSesion } from '@/features/auth'
@@ -10,6 +10,7 @@ import { estilosMesa, ordenEstados } from './estilosMesa'
 import { MesaPlano } from './MesaPlano'
 import { MesaTarjeta } from './MesaTarjeta'
 import { CargadorDiferido } from '@/shared/ui/Cargador'
+import { MarcoPanel } from '@/shared/ui/MarcoPanel'
 
 type Vista = 'tarjetas' | 'plano'
 type Filtro = 'todos' | 'libre' | 'ocupada' | 'seleccion'
@@ -25,15 +26,19 @@ const leerVista = (): Vista => {
 }
 
 const chip =
-  'inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition active:scale-95 hover:brightness-95'
-const activo = 'ring-2 ring-primary shadow-md shadow-primary/20'
+  'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition active:scale-95 hover:brightness-95'
+const activo = 'outline-2 -outline-offset-2 outline-primary shadow-md shadow-primary/20'
 
 const VISTAS: { valor: Vista; etiqueta: string; icono: typeof Rows3 }[] = [
   { valor: 'tarjetas', etiqueta: 'Tarjetas', icono: Rows3 },
   { valor: 'plano', etiqueta: 'Plano', icono: IconoPlano },
 ]
 
-export function PlanoMesas() {
+interface PlanoMesasProps {
+  alDesplazar?: (arriba: number, sobrante: number) => void
+}
+
+export const PlanoMesas = memo(function PlanoMesas({ alDesplazar }: PlanoMesasProps) {
   const consulta = useMesas()
   const mesas = useMemo(() => consulta.data ?? [], [consulta.data])
   const area = useAreaActual()
@@ -43,6 +48,13 @@ export function PlanoMesas() {
   const perfil = useSesion((s) => s.perfil)
   const [vista, setVista] = useState<Vista>(leerVista)
   const [filtro, setFiltro] = useState<Filtro>('todos')
+  const grupoFiltros = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    grupoFiltros.current
+      ?.querySelector('[aria-pressed="true"]')
+      ?.scrollIntoView?.({ inline: 'nearest', block: 'nearest', behavior: 'smooth' })
+  }, [filtro, seleccionada])
 
   const delArea = useMemo(() => mesas.filter((m) => m.areaId === areaId), [mesas, areaId])
   const conteo = resumenMesas(delArea).conteo
@@ -66,8 +78,9 @@ export function PlanoMesas() {
     <MotionConfig reducedMotion="user">
       <section
         aria-label={`Mesas de ${area?.nombre ?? 'el área'}`}
-        className="@container relative overflow-hidden rounded-3xl border border-line border-t-4 border-t-club-pc bg-surface shadow-[0_12px_32px_rgba(1,21,38,.06)] md:sticky md:top-[88px] md:flex md:h-[calc(var(--alto-app,100dvh)-176px)] md:flex-col md:self-start escritorio:md:h-[calc(var(--alto-app,100dvh)-104px)] short:md:top-[72px] short:md:h-[calc(var(--alto-app,100dvh)-148px)] short:escritorio:md:h-[calc(var(--alto-app,100dvh)-88px)]"
+        className="@container relative overflow-hidden rounded-3xl bg-surface shadow-[0_12px_32px_rgba(1,21,38,.06)] md:flex md:min-h-0 md:flex-1 md:flex-col"
       >
+        <MarcoPanel />
         {vista === 'plano' && (
           <div className="pointer-events-none absolute inset-0">
             <div className="rejilla-fondo absolute inset-0 opacity-[0.07] dark:opacity-[0.1]" />
@@ -106,12 +119,12 @@ export function PlanoMesas() {
               })}
             </div>
           </div>
-          <div role="group" aria-label="Filtrar mesas" className="flex flex-wrap gap-1.5">
+          <div ref={grupoFiltros} role="group" aria-label="Filtrar mesas" className="flex flex-wrap gap-1.5 landscape:flex-nowrap landscape:-m-1 landscape:overflow-x-auto landscape:p-1landscape:[scrollbar-width:none] landscape:[&>button]:shrink-0 landscape:[&>button]:whitespace-nowrap [&::-webkit-scrollbar]:hidden">
             <button
               type="button"
               aria-pressed={filtro === 'todos'}
               onClick={() => setFiltro('todos')}
-              className={`${chip} bg-bg text-fg ring-1 ring-line ${filtro === 'todos' ? activo : ''}`}
+              className={`${chip} border-line bg-bg text-fg ${filtro === 'todos' ? activo : ''}`}
             >
               <LayoutGrid className="size-3.5" aria-hidden />
               Todos
@@ -125,7 +138,7 @@ export function PlanoMesas() {
                   type="button"
                   aria-pressed={filtro === estado}
                   onClick={() => setFiltro(estado)}
-                  className={`${chip} ${insignia} ${filtro === estado ? activo : ''}`}
+                  className={`${chip} border-transparent ${insignia} ${filtro === estado ? activo : ''}`}
                 >
                   <Icono className="size-3.5" aria-hidden />
                   {etiqueta}
@@ -137,7 +150,7 @@ export function PlanoMesas() {
               type="button"
               aria-pressed={filtro === 'seleccion'}
               onClick={() => setFiltro('seleccion')}
-              className={`${chip} bg-primary/10 text-primary ring-1 ring-primary/60 ${filtro === 'seleccion' ? activo : ''}`}
+              className={`${chip} border-primary ${filtro === 'seleccion' ? `${activo} bg-primary text-white` : 'bg-primary/10 text-primary'}`}
             >
               <MousePointerClick className="size-3.5" aria-hidden />
               Selección
@@ -148,7 +161,13 @@ export function PlanoMesas() {
           </div>
         </header>
 
-        <div className="relative md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain md:pb-[72px] escritorio:md:pb-0">
+        <div
+          onScroll={(e) => {
+            const el = e.currentTarget
+            alDesplazar?.(el.scrollTop, el.scrollHeight - el.clientHeight)
+          }}
+          className="relative md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain md:pb-[72px] escritorio:md:pb-0"
+        >
           {consulta.isPending ? (
             <CargadorDiferido label="Cargando mesas..." className="relative py-16" />
           ) : consulta.isError ? (
@@ -218,4 +237,4 @@ export function PlanoMesas() {
       </section>
     </MotionConfig>
   )
-}
+})

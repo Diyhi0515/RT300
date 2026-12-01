@@ -32,16 +32,16 @@ interface TodasLasCuentasProps {
 
 const ESTILO = {
   vacia: {
-    clases: 'border-line bg-surface',
+    clases: 'border-club-pc/30 bg-surface',
     numero: 'bg-line/60 text-muted',
   },
   consumo: {
-    clases: 'border-club-pc/40 bg-club-pc/[0.07]',
+    clases: 'border-club-pc/55 bg-club-pc/[0.07]',
     numero:
       'bg-gradient-to-br from-club-pc to-club-tertiary text-white shadow-md shadow-club-pc/30',
   },
   liquidada: {
-    clases: 'border-success/40 bg-success/[0.08]',
+    clases: 'border-success/60 bg-success/[0.08]',
     numero: 'bg-success text-white dark:text-[#04140f]',
   },
 } as const
@@ -185,7 +185,7 @@ export function TodasLasCuentas({
             <li
               key={c.numero}
               style={{ animationDelay: `${Math.min(i, 8) * 15}ms` }}
-              className={`relative min-h-[3.8rem] animate-[chip-in_0.16s_ease-out_both] rounded-xl border transition ${estilo.clases} ${
+              className={`relative min-h-[3.8rem] animate-[chip-in_0.16s_ease-out_both] rounded-xl border-2 transition ${estilo.clases} ${
                 elegida
                   ? 'ring-2 ring-danger'
                   : esMarcada
