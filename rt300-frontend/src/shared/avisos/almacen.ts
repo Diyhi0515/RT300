@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { Tono } from '@/shared/ui/tonos'
 
-export const DURACION_AVISO = 3000
+export const DURACION_AVISO = 1500
 
 export type IconoAviso = 'shield'
 

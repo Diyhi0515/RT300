@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { MarcoPanel } from '@/shared/ui/MarcoPanel'
 import { ArrowLeft, Check, Hash, Store, UserRoundSearch, UserRoundPen } from 'lucide-react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { useSesion } from '@/features/auth'
@@ -201,117 +202,120 @@ function Contenido({ mesa }: ContenidoProps) {
             <SelectorCuentas cuentas={mesa.cuentas} seleccionada={numero} alElegir={elegirCuenta} />
           </div>
 
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              void modificar()
-            }}
-            className="space-y-4 rounded-3xl border border-line bg-surface p-4 shadow-[0_12px_32px_rgba(1,21,38,.06)] sm:p-5 lg:shrink-0 lg:space-y-3 lg:p-4 short:lg:p-3"
-          >
-            {clienteCargado && (
-              <p
-                role="status"
-                className="rounded-xl bg-success/12 px-3 py-2 text-xs font-semibold text-emerald-800 dark:text-emerald-300"
-              >
-                Se cargó {clienteCargado} en la cuenta {numero}. Revisa y pulsa Modificar para
-                guardar.
-              </p>
-            )}
-            <div className="space-y-4 lg:space-y-3 min-[1200px]:grid min-[1200px]:grid-cols-[5.5rem_9rem_7rem_minmax(0,1fr)_auto] min-[1200px]:items-end min-[1200px]:gap-3 min-[1200px]:space-y-0 short:lg:grid short:lg:grid-cols-[4.5rem_7rem_6rem_minmax(0,1fr)_auto] short:lg:items-end short:lg:gap-2 short:lg:space-y-0">
-              <div className="grid gap-3 lg:grid-cols-[8rem_minmax(0,1fr)] min-[1200px]:contents short:lg:contents">
-                <div className="hidden space-y-1.5 lg:block">
-                  <span className={etiqueta}>No. cuenta</span>
-                  <ListaDesplegable
-                    etiqueta="No. cuenta"
-                    valor={numero}
-                    opciones={mesa.cuentas.map((c) => ({
-                      valor: c.numero,
-                      etiqueta: String(c.numero),
-                    }))}
-                    alCambiar={(valor) => {
-                      const c = mesa.cuentas.find((x) => x.numero === Number(valor))
-                      if (c) elegirCuenta(c)
-                    }}
-                  />
+          <div className="relative overflow-hidden rounded-3xl bg-surface shadow-[0_12px_32px_rgba(1,21,38,.06)] lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
+            <MarcoPanel />
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                void modificar()
+              }}
+              className="space-y-4 p-4 sm:p-5 lg:shrink-0 lg:space-y-3 lg:p-4 short:lg:p-3"
+            >
+              {clienteCargado && (
+                <p
+                  role="status"
+                  className="rounded-xl bg-success/12 px-3 py-2 text-xs font-semibold text-emerald-800 dark:text-emerald-300"
+                >
+                  Se cargó {clienteCargado} en la cuenta {numero}. Revisa y pulsa Modificar para
+                  guardar.
+                </p>
+              )}
+              <div className="space-y-4 lg:space-y-3 min-[1200px]:grid min-[1200px]:grid-cols-[5.5rem_9rem_7rem_minmax(0,1fr)_auto] min-[1200px]:items-end min-[1200px]:gap-3 min-[1200px]:space-y-0 short:lg:grid short:lg:grid-cols-[4.5rem_7rem_6rem_minmax(0,1fr)_auto] short:lg:items-end short:lg:gap-2 short:lg:space-y-0">
+                <div className="grid gap-3 lg:grid-cols-[8rem_minmax(0,1fr)] min-[1200px]:contents short:lg:contents">
+                  <div className="hidden space-y-1.5 lg:block">
+                    <span className={etiqueta}>No. cuenta</span>
+                    <ListaDesplegable
+                      etiqueta="No. cuenta"
+                      valor={numero}
+                      opciones={mesa.cuentas.map((c) => ({
+                        valor: c.numero,
+                        etiqueta: String(c.numero),
+                      }))}
+                      alCambiar={(valor) => {
+                        const c = mesa.cuentas.find((x) => x.numero === Number(valor))
+                        if (c) elegirCuenta(c)
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor="datos-cuenta-codigo" className={etiqueta}>
+                      Código cliente
+                    </label>
+                    <input
+                      id="datos-cuenta-codigo"
+                      value={codigoCliente}
+                      onChange={(e) => {
+                        setCodigoCliente(e.target.value)
+                        setClienteCargado(null)
+                      }}
+                      onKeyDown={(e) => {
+                        // Enter busca el cliente; no debe guardar la cuenta con el nombre anterior.
+                        if (e.key !== 'Enter') return
+                        e.preventDefault()
+                        void buscarCodigo()
+                      }}
+                      className={campo}
+                      inputMode="numeric"
+                      autoComplete="off"
+                    />
+                  </div>
                 </div>
-                <div className="space-y-1.5">
-                  <label htmlFor="datos-cuenta-codigo" className={etiqueta}>
-                    Código cliente
-                  </label>
-                  <input
-                    id="datos-cuenta-codigo"
-                    value={codigoCliente}
-                    onChange={(e) => {
-                      setCodigoCliente(e.target.value)
-                      setClienteCargado(null)
-                    }}
-                    onKeyDown={(e) => {
-                      // Enter busca el cliente; no debe guardar la cuenta con el nombre anterior.
-                      if (e.key !== 'Enter') return
-                      e.preventDefault()
-                      void buscarCodigo()
-                    }}
-                    className={campo}
-                    inputMode="numeric"
-                    autoComplete="off"
-                  />
+                <div className="grid gap-3 sm:grid-cols-[12rem_minmax(0,1fr)] lg:grid-cols-[9rem_minmax(0,1fr)_auto] lg:items-end min-[1200px]:contents short:lg:contents">
+                  <div className="space-y-1.5">
+                    <label htmlFor="datos-cuenta-nit" className={etiqueta}>
+                      NIT / CI
+                    </label>
+                    <input
+                      id="datos-cuenta-nit"
+                      value={nit}
+                      onChange={(e) => setNit(e.target.value)}
+                      className={campo}
+                      inputMode="numeric"
+                      autoComplete="off"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor="datos-cuenta-nombre" className={etiqueta}>
+                      Nombre
+                    </label>
+                    <input
+                      id="datos-cuenta-nombre"
+                      value={nombre}
+                      maxLength={40}
+                      onChange={(e) => setNombre(e.target.value.toUpperCase())}
+                      className={campo}
+                      autoComplete="off"
+                    />
+                  </div>
+                  <div className="grid gap-2 sm:col-span-2 sm:flex sm:justify-end lg:col-span-1">
+                    <button
+                      type="button"
+                      onClick={() => setVista('clientes')}
+                      className={`${botonSecundario} md:hidden`}
+                    >
+                      <UserRoundSearch className="size-4" />
+                      Buscar en la lista de clientes
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={actualizar.isPending}
+                      className={`${botonPrimario} w-full disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto`}
+                    >
+                      <Check className="size-4" />
+                      {actualizar.isPending ? 'Guardando...' : 'Modificar'}
+                    </button>
+                  </div>
                 </div>
               </div>
-              <div className="grid gap-3 sm:grid-cols-[12rem_minmax(0,1fr)] lg:grid-cols-[9rem_minmax(0,1fr)_auto] lg:items-end min-[1200px]:contents short:lg:contents">
-                <div className="space-y-1.5">
-                  <label htmlFor="datos-cuenta-nit" className={etiqueta}>
-                    NIT / CI
-                  </label>
-                  <input
-                    id="datos-cuenta-nit"
-                    value={nit}
-                    onChange={(e) => setNit(e.target.value)}
-                    className={campo}
-                    inputMode="numeric"
-                    autoComplete="off"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label htmlFor="datos-cuenta-nombre" className={etiqueta}>
-                    Nombre
-                  </label>
-                  <input
-                    id="datos-cuenta-nombre"
-                    value={nombre}
-                    maxLength={40}
-                    onChange={(e) => setNombre(e.target.value.toUpperCase())}
-                    className={campo}
-                    autoComplete="off"
-                  />
-                </div>
-                <div className="grid gap-2 sm:col-span-2 sm:flex sm:justify-end lg:col-span-1">
-                  <button
-                    type="button"
-                    onClick={() => setVista('clientes')}
-                    className={`${botonSecundario} md:hidden`}
-                  >
-                    <UserRoundSearch className="size-4" />
-                    Buscar en la lista de clientes
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={actualizar.isPending}
-                    className={`${botonPrimario} w-full disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto`}
-                  >
-                    <Check className="size-4" />
-                    {actualizar.isPending ? 'Guardando...' : 'Modificar'}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </form>
+            </form>
 
-          <div className="hidden lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
-            <TablaCuentasMesa
-              cuentas={mesa.cuentas}
-              seleccionada={numero}
-              alElegir={elegirCuenta}
-            />
+            <div className="hidden border-t-2 border-club-pc/30 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
+              <TablaCuentasMesa
+                cuentas={mesa.cuentas}
+                seleccionada={numero}
+                alElegir={elegirCuenta}
+              />
+            </div>
           </div>
         </div>
 

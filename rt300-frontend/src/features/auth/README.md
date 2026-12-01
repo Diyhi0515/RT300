@@ -52,7 +52,7 @@ Piezas compartidas que usa el login y viven fuera de la feature:
 |---|---|
 | Cliente HTTP, JWT y renovación | `lib/http.ts` |
 | Mensajes de error en español | `lib/mensajesError.ts` |
-| Avisos de 3 segundos (`notificar`) | `shared/avisos/` |
+| Avisos de 1,5 segundos (`notificar`) | `shared/avisos/` |
 | Modal base, aviso, cargador, superposición de carga | `shared/ui/` |
 | Botón de tema y su estado | `shared/ui/CambiarTema.tsx`, `shared/hooks/useTema.ts` |
 | Estado de conexión | `shared/hooks/useOnlineStatus.ts` |
@@ -111,7 +111,7 @@ Reglas (constantes en `almacenBloqueo.ts`):
 
 Comportamiento en pantalla:
 
-- Cada fallo abre el aviso "Credenciales incorrectas" (3 segundos) con una barra de 5 segmentos y el texto de intentos restantes. Los intentos 1 y 2 salen en celeste; del 3.º en adelante, en rojo.
+- Cada fallo abre el aviso "Credenciales incorrectas" (1,5 segundos) con una barra de 5 segmentos y el texto de intentos restantes. Los intentos 1 y 2 salen en celeste; del 3.º en adelante, en rojo.
 - Al quinto fallo se abre solo el modal de bloqueo. En horizontal conserva el mismo diseño apilado que en vertical (logo y título arriba, anillo de cuenta regresiva y botón "Entendido" abajo); en pantallas bajas solo reduce el tamaño del anillo y del botón.
 - Con el usuario bloqueado, el campo de contraseña se deshabilita y el botón dice "Bloqueado · mm:ss" (con el tiempo corriendo). Al pulsarlo se abre el modal con el anillo de cuenta regresiva.
 - El campo de usuario y las fichas siguen activos, así que se puede cambiar a otro usuario.
@@ -180,7 +180,7 @@ En mockup, el modal de bloqueo muestra el botón "Reiniciar bloqueos (solo mocku
   - pantallas bajas (`short`: hasta 520 px de alto, o desde 768 px de ancho con hasta 820 px de alto): diseño compacto. La variante se explica en `features/pedidos/README.md`;
   - respeta las zonas seguras de los dispositivos con muesca.
 - Cargas con el logo: modal de procesamiento durante el ingreso y pantalla de carga al cargar la lista de usuarios.
-- Textos y errores en español. Los avisos se cierran solos a los 3 segundos.
+- Textos y errores en español. Los avisos se cierran solos a los 1,5 segundos.
 
 ## Convenciones del proyecto
 

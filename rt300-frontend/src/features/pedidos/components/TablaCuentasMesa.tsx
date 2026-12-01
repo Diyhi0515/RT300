@@ -20,10 +20,7 @@ export function TablaCuentasMesa({ cuentas, seleccionada, alElegir }: TablaCuent
   }, [seleccionada])
 
   return (
-    <section
-      aria-label="Cuentas de la mesa"
-      className="overflow-hidden rounded-3xl border border-line bg-surface shadow-[0_12px_32px_rgba(1,21,38,.06)] lg:flex lg:min-h-0 lg:flex-1 lg:flex-col"
-    >
+    <section aria-label="Cuentas de la mesa" className="lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
       <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-4 sm:px-5 lg:shrink-0 short:pb-1 short:pt-2">
         <h2 className="flex items-center gap-2 text-sm font-bold">
           <Users className="size-4 text-club-primary" aria-hidden />

@@ -7,9 +7,10 @@ import { estilosMesa } from './estilosMesa'
 interface CabeceraMesaProps {
   mesa: MesaPlano
   cerrable?: boolean
+  tinte?: boolean
 }
 
-export function CabeceraMesa({ mesa, cerrable = false }: CabeceraMesaProps) {
+export function CabeceraMesa({ mesa, cerrable = false, tinte = true }: CabeceraMesaProps) {
   const seleccionar = usePedidos((s) => s.seleccionar)
   const estilo = estilosMesa[mesa.estado]
   const Icono = estilo.icono
@@ -17,7 +18,9 @@ export function CabeceraMesa({ mesa, cerrable = false }: CabeceraMesaProps) {
 
   return (
     <header className="relative overflow-hidden border-b border-line px-5 pb-4 pt-5 short:py-3">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_0%_0%,rgba(43,83,184,0.14),transparent_60%)]" />
+      {tinte && (
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_130%_160%_at_0%_0%,rgba(43,83,184,0.26),rgba(43,83,184,0.12)_65%,rgba(43,83,184,0.06))]" />
+      )}
       <div className="relative flex items-center gap-3.5">
         <span
           className={`grid size-14 shrink-0 place-items-center rounded-2xl border-2 text-lg font-extrabold short:size-11 ${estilo.cuerpo}`}
