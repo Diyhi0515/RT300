@@ -2,7 +2,8 @@ import { useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   actualizarCuenta,
-  subirImagenPlato,
+  eliminarImagenPlato,
+  reemplazarImagenPlato,
   buscarClientes,
   compactarCuentas,
   eliminarComandas,
@@ -298,10 +299,25 @@ export const useModoImpresion = () =>
     retry: false,
   })
 
-export const useSubirImagenPlato = () => {
+const useCambioImagenPlato = <Variables>(
+  accion: (variables: Variables) => Promise<{ cart: string; imagen: string }>,
+) => {
   const cliente = useQueryClient()
   return useMutation({
-    mutationFn: ({ cart, archivo }: { cart: string; archivo: File }) => subirImagenPlato(cart, archivo),
-    onSuccess: () => cliente.invalidateQueries({ queryKey: ['menu', 'platos'] }),
+    mutationFn: accion,
+    onSuccess: ({ cart, imagen }) => {
+      cliente.setQueriesData<{ cart: string; imagen?: string | null }[]>(
+        { queryKey: ['menu', 'platos'] },
+        (platos) => platos?.map((p) => (p.cart.trim() === cart ? { ...p, imagen } : p)),
+      )
+      return cliente.invalidateQueries({ queryKey: ['menu', 'platos'] })
+    },
   })
 }
+
+export const useReemplazarImagenPlato = () =>
+  useCambioImagenPlato(({ cart, archivo }: { cart: string; archivo: File }) =>
+    reemplazarImagenPlato(cart, archivo),
+  )
+
+export const useEliminarImagenPlato = () => useCambioImagenPlato(eliminarImagenPlato)

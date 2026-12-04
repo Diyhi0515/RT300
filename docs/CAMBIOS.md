@@ -7,6 +7,14 @@ Documentos relacionados: [00 arquitectura](00-arquitectura-general.md) · [01 ba
 [03 puesta en marcha](03-puesta-en-marcha.md) · [04 pruebas locales](04-pruebas-locales.md) · [README del backend](../rt300-backend/README.md) ·
 [README del login (front)](../rt300-frontend/src/features/auth/README.md)
 
+## 2026-12-04 — Ver, reemplazar y eliminar imágenes de productos (backend)
+
+- Nuevos `PUT /api/v1/menu/platos/{cart}/imagen` y `POST /api/v1/menu/platos/{cart}/imagen/eliminar`, solo administrador, límite 60/hora.
+- El reemplazo usa un nombre por contenido (`<código>-<huella>.jpg`, cabe en `rtalbnimg` varchar 40) para que ningún navegador muestre la imagen anterior.
+- Eliminar deja `rtalbnimg` vacía; el archivo subido solo se borra si ningún otro producto lo usa.
+- `GET /menu/secciones/{s}/{ss}/platos` ya no se guarda en el navegador para el administrador: tras subir una imagen seguía viendo la lista vieja hasta 5 minutos y un segundo intento daba `409`.
+- Si `/data/subidas` o `/data/app` quedan a nombre de `root` (imagen de Docker anterior al volumen): `docker exec -u root rt300-backend-1 chown -R app:app /data/subidas /data/app`.
+
 ## 2026-11-20 — Credencial SOAP por sesión
 
 - El login conserva temporalmente en RAM la contraseña ya validada del garzón y le asigna un identificador aleatorio de sesión.

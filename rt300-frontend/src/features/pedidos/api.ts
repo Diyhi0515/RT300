@@ -217,12 +217,19 @@ export const obtenerModoImpresion = async () => {
   return z.object({ impresion: z.enum(['simulada', 'real']) }).parse(data).impresion
 }
 
-export const subirImagenPlato = async (cart: string, archivo: File) => {
+const respuestaImagen = z.object({ cart: z.string(), imagen: z.string() })
+
+export const reemplazarImagenPlato = async (cart: string, archivo: File) => {
   const formulario = new FormData()
   formulario.append('imagen', archivo)
-  const { data } = await http.post(`/menu/platos/${enRuta(cart)}/imagen`, formulario, {
+  const { data } = await http.put(`/menu/platos/${enRuta(cart)}/imagen`, formulario, {
     headers: { 'Content-Type': 'multipart/form-data' },
     timeout: 60_000,
   })
-  return z.object({ cart: z.string(), imagen: z.string() }).parse(data)
+  return respuestaImagen.parse(data)
+}
+
+export const eliminarImagenPlato = async (cart: string) => {
+  const { data } = await http.post(`/menu/platos/${enRuta(cart)}/imagen/eliminar`)
+  return respuestaImagen.parse(data)
 }

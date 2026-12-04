@@ -140,7 +140,7 @@ export function ProductosComanda({
                 actual ? el.scrollTop > 2 : el.scrollTop > 8 && sobrante > SOBRANTE_MINIMO,
               )
             }}
-            className="rounded-3xl bg-surface p-3 sm:p-3 grid min-w-0 grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] content-start md:grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] max-lg:apaisado:pb-20 lg:grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] md:h-full md:overflow-y-auto md:overscroll-contain gap-2.5 lg:gap-3 short:gap-2"
+            className="rounded-3xl bg-surface p-3 sm:p-3 grid min-w-0 grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] content-start md:grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] max-lg:apaisado:pb-20 lg:grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] md:h-full md:overflow-y-auto md:overscroll-contain gap-2.5 lg:gap-3 short:gap-2"
           >
             {platos.isPending && (
               <li className="col-span-full">

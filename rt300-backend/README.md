@@ -63,7 +63,7 @@ Prefijo `/api/v1`, JSON, `Authorization: Bearer <JWT>` salvo `/health`, `/auth/u
 | `auth` | `GET /auth/usuarios` · `POST /auth/login` · `POST /auth/refresh` · `POST /auth/logout` · `GET /auth/me` |
 | `salon` | `GET /salon/parametros` · `GET /salon/mesas` · `GET /salon/folios/{nfol}/detalle` · `GET /salon/areas/{caco}/mesas` · `GET /salon/mesas/{mesa}` · `POST /salon/mesas/{mesa}/ocupar` · `POST …/habilitar` · `PATCH /salon/folios/{nfol}` |
 | `clientes` | `GET /folios/{nfol}/cuentas` · `GET /clientes` · `PUT /folios/{nfol}/cuentas/{ncta}` |
-| `menu` | secciones, platos, extras, datos de plato/extra, insumos alternativos, textos, centros de producción, imagen |
+| `menu` | secciones, platos, extras, datos de plato/extra, insumos alternativos, textos, centros de producción, imagen (`GET` pública; `POST`, `PUT` y `POST …/imagen/eliminar` solo admin) |
 | `comandas` | `POST /folios/{nfol}/cuentas/{ncta}/comandas` (el servidor arma la comanda) · `POST /comandas` · `POST /comandas/{ntmp}/reintentar` · `GET /folios/{nfol}/comandas` · `POST /comandas/eliminar` · `POST /comandas/reimprimir` |
 | `cuentas` | `GET …/estado` · `POST …/imprimir` |
 

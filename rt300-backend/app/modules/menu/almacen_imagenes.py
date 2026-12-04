@@ -5,6 +5,7 @@ vuelve a escribir, lo que descarta metadatos y cualquier contenido ajeno a la im
 """
 from __future__ import annotations
 
+import hashlib
 import io
 import os
 import re
@@ -26,6 +27,12 @@ class ImagenInvalida(Exception):
         self.motivo, self.codigo = motivo, codigo
 
 
+def nombre_versionado(cart: str, contenido: bytes) -> str:
+    """Nombre distinto por contenido: el navegador no reutiliza la imagen anterior. Cabe en rtalbnimg (varchar 40)."""
+    huella = hashlib.sha1(contenido, usedforsecurity=False).hexdigest()[:8]
+    return f"{Path(nombre_para(cart)).stem[:27]}-{huella}.jpg"
+
+
 def nombre_para(cart: str) -> str:
     """Nombre de archivo derivado del código del producto, sin caracteres que molesten en un sistema de archivos."""
     base = re.sub(r"[^A-Za-z0-9._-]", "_", cart.strip()).strip("._") or "producto"
@@ -38,6 +45,10 @@ class AlmacenImagenes:
 
     def existe(self, nombre: str) -> bool:
         return (self._carpeta / Path(nombre.replace("\\", "/")).name).is_file()
+
+    def borrar(self, nombre: str) -> None:
+        """Quita un archivo subido. La carpeta heredada nunca se toca."""
+        (self._carpeta / Path(nombre.replace("\\", "/")).name).unlink(missing_ok=True)
 
     def guardar(self, contenido: bytes, nombre: str) -> None:
         """Valida y escribe. Lanza ImagenInvalida si no sirve y OSError si la carpeta no se puede escribir."""
