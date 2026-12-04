@@ -42,10 +42,10 @@ interface ResumenMesaProps {
 const COLUMNAS = 'grid-cols-[minmax(0,1fr)_2rem_3.6rem_4.2rem]'
 
 const accion =
-  'flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm font-semibold transition hover:border-primary/50 hover:bg-primary/5 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 short:h-10'
+  'flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-club-pc/40 bg-surface px-3 text-sm font-semibold transition hover:border-club-pc/80 hover:bg-primary/5 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 short:h-10'
 
 const baldosa =
-  'group flex min-h-[4.75rem] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border border-line bg-surface px-2 py-2.5 text-center text-xs font-bold leading-tight transition hover:-translate-y-0.5 hover:border-club-pc/60 hover:bg-club-pc/5 hover:shadow-md active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 disabled:hover:bg-surface disabled:hover:shadow-none short:min-h-0 short:flex-row short:justify-start short:gap-2 short:px-3 short:py-2 short:text-sm'
+  'group flex min-h-[4.75rem] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-club-pc/40 bg-surface px-2 py-2.5 text-center text-xs font-bold leading-tight transition hover:-translate-y-0.5 hover:border-club-pc/80 hover:bg-club-pc/5 hover:shadow-md active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 disabled:hover:bg-surface disabled:hover:shadow-none short:min-h-0 short:flex-row short:justify-start short:gap-2 short:px-3 short:py-2 short:text-sm'
 
 const iconoBaldosa =
   'grid size-8 shrink-0 place-items-center rounded-lg bg-club-pc/10 text-club-primary transition group-hover:bg-club-pc group-hover:text-white group-disabled:group-hover:bg-club-pc/10 group-disabled:group-hover:text-club-primary short:size-7'
@@ -209,7 +209,7 @@ export function ResumenMesa({ mesa }: ResumenMesaProps) {
 
   return (
     <div className="flex flex-1 flex-col gap-4 px-5 pb-4 pt-5 short:gap-2.5 short:p-3">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-xs rounded-xl bg-club-pc/10 px-3 py-2">
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold text-muted">
           <span className="inline-flex items-center gap-1.5">
             <Users className="size-3.5 text-primary" aria-hidden />
@@ -304,12 +304,10 @@ export function ResumenMesa({ mesa }: ResumenMesaProps) {
                   }}
                   className={`inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 text-sm font-bold tabular-nums transition duration-200 active:scale-95 ${
                     activa
-                      ? `bg-gradient-to-r from-club-pc to-club-tertiary text-white shadow-[0_4px_12px_rgba(43,83,184,.35)] ${
-                          enUso ? 'ring-2 ring-success/70' : ''
-                        }`
+                      ? 'bg-gradient-to-r from-club-pc to-club-tertiary text-white shadow-[0_4px_12px_rgba(43,83,184,.35)]'
                       : enUso
-                        ? 'border border-success/40 bg-success/15 text-fg hover:border-success/70'
-                        : 'border border-line bg-surface text-fg hover:border-club-pc/50'
+                        ? 'border-2 border-success/60 bg-success/15 text-fg hover:border-success'
+                        : 'border-2 border-club-pc/40 bg-club-pc/10 text-fg hover:border-club-pc/80'
                   }`}
                 >
                   {c.liquidada && <BadgeCheck className="size-4 text-emerald-400" aria-hidden />}
@@ -334,7 +332,7 @@ export function ResumenMesa({ mesa }: ResumenMesaProps) {
                 aria-label="Agregar cuenta"
                 disabled={trabajando}
                 onClick={() => void agregarCuenta()}
-                className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl border border-dashed border-club-pc/60 text-club-primary transition hover:bg-club-pc/10 active:scale-90 disabled:cursor-not-allowed disabled:opacity-40"
+                className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl border-2 border-dashed border-club-pc/60 text-club-primary transition hover:bg-club-pc/10 active:scale-90 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Plus className="size-4" />
               </button>
@@ -348,14 +346,14 @@ export function ResumenMesa({ mesa }: ResumenMesaProps) {
                 <span className="font-medium text-muted"> · {cuenta.nombre}</span>
               </h4>
 
-              <div className="flex min-h-[9rem] flex-col overflow-hidden rounded-2xl border border-line md:flex-1">
+              <div className="flex min-h-[9rem] flex-col overflow-hidden rounded-2xl border-2 border-primary/70 md:flex-1">
                 <div
-                  className={`grid ${COLUMNAS} gap-x-2 bg-club-pc/10 px-3 py-2 text-[10px] font-extrabold uppercase tracking-wide text-club-primary`}
+                  className={`grid ${COLUMNAS} items-center gap-x-2 overflow-hidden bg-club-pc/10 px-3 py-2 text-center text-[10px] [scrollbar-gutter:stable] font-extrabold uppercase tracking-wide text-club-primary`}
                 >
                   <span>Descripción</span>
-                  <span className="text-center">Cant</span>
-                  <span className="text-right">P. unit</span>
-                  <span className="text-right">Total</span>
+                  <span>Cant</span>
+                  <span>P. unit</span>
+                  <span>Total</span>
                 </div>
                 {cuenta.lineas.length === 0 ? (
                   <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-7 text-center short:py-4">
@@ -363,11 +361,11 @@ export function ResumenMesa({ mesa }: ResumenMesaProps) {
                     <p className="text-sm text-muted">Esta cuenta todavía no tiene pedidos.</p>
                   </div>
                 ) : (
-                  <ul className="max-h-[min(34dvh,16rem)] divide-y divide-line overflow-y-auto overscroll-contain md:max-h-none md:min-h-0 md:flex-1 short:max-h-[28dvh]">
+                  <ul className="max-h-[min(34dvh,16rem)] divide-y-2 divide-club-pc/40 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] md:max-h-none md:min-h-0 md:flex-1 short:max-h-[28dvh]">
                     {cuenta.lineas.map((l) => (
                       <li
                         key={l.id}
-                        className={`grid ${COLUMNAS} items-start gap-x-2 px-3 py-2.5 text-sm`}
+                        className={`grid ${COLUMNAS} items-center gap-x-2 px-3 py-2.5 text-sm`}
                       >
                         <span className="min-w-0">
                           <strong className="block font-semibold leading-tight">{l.nombre}</strong>
@@ -380,10 +378,10 @@ export function ResumenMesa({ mesa }: ResumenMesaProps) {
                         <span className="text-center font-extrabold tabular-nums">
                           {l.cantidad}
                         </span>
-                        <span className="text-right tabular-nums text-muted">
+                        <span className="text-center tabular-nums text-muted">
                           {formatoNumero(l.precio)}
                         </span>
-                        <span className="text-right font-extrabold tabular-nums">
+                        <span className="text-center font-extrabold tabular-nums">
                           {formatoNumero(l.cantidad * l.precio)}
                         </span>
                       </li>
@@ -395,7 +393,7 @@ export function ResumenMesa({ mesa }: ResumenMesaProps) {
               <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-club-pc to-club-tertiary p-4 text-white shadow-[0_14px_30px_rgba(43,83,184,.4)] short:px-3 short:py-2">
                 <div className="relative flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-[11px] short:text-[10px] font-extrabold uppercase tracking-wider text-white/75">
+                    <p className="text-sm short:text-xs font-extrabold uppercase tracking-wider text-white">
                       Total consumo
                     </p>
                   </div>
