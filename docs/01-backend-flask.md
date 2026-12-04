@@ -188,6 +188,9 @@ Hay una colección lista para importar en Bruno/Postman: [`docs/bruno/RT300.post
 | `GET  /menu/textos` · `/menu/subtextos?cart&pref` | `f4100_cargar_textos`, `f4102_cargar_subtextos` |
 | `GET  /menu/platos/{cart}/centros-produccion` | `f4102_cargar_centros_produccion` |
 | `GET  /menu/platos/{cart}/imagen?w=` | *(nuevo)* pública, anchos fijos 160…960, WebP en caché |
+| `POST /menu/platos/{cart}/imagen` | *(nuevo, solo admin)* asigna imagen solo si no tiene (`409 YA_TIENE_IMAGEN`); multipart, campo `imagen`; `201 {cart, imagen}` |
+| `PUT  /menu/platos/{cart}/imagen` | *(nuevo, solo admin)* pone o reemplaza la imagen; multipart, campo `imagen`; `200 {cart, imagen}`. El archivo se nombra `<código>-<huella>.jpg` |
+| `POST /menu/platos/{cart}/imagen/eliminar` | *(nuevo, solo admin)* deja `rtalbnimg` vacía y borra el archivo subido si ningún otro producto lo usa; `200 {cart, imagen: ""}`, `404 SIN_IMAGEN`. La carpeta heredada no se toca |
 
 ### comandas
 | Método y ruta | Reemplaza |

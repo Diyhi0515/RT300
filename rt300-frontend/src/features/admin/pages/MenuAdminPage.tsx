@@ -185,7 +185,7 @@ export function MenuAdminPage() {
                     {visibles.map((p) => (
                       <tr key={p.id} className="transition hover:bg-primary/5">
                         <td className="px-4 py-2">
-                          <CeldaImagen cart={p.id} nombre={p.nombre} tieneImagen={!!p.imagen} />
+                          <CeldaImagen cart={p.id} nombre={p.nombre} imagen={p.imagen} />
                         </td>
                         <td className="px-4 py-3 tabular-nums text-muted">{p.id}</td>
                         <td className="px-4 py-3 font-medium">{p.nombre}</td>

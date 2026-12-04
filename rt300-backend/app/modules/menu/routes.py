@@ -36,7 +36,10 @@ def secciones():
 @bp.get("/secciones/<int:csme>/<int:cssm>/platos")
 @autenticado
 def platos(csme: int, cssm: int):
-    return responder(PlatosOut, {"platos": menu_service().platos(usuario_actual(), csme, cssm)}, cache_seg=_cache())
+    u = usuario_actual()
+    # El administrador cambia las imágenes: si el navegador guardara la lista, seguiría viendo la anterior.
+    cache_seg = 0 if u.rol == "admin" else _cache()
+    return responder(PlatosOut, {"platos": menu_service().platos(u, csme, cssm)}, cache_seg=cache_seg)
 
 
 @bp.get("/secciones/<int:csme>/<int:cssm>/extras")
@@ -103,9 +106,31 @@ def imagen(cart: str):
 @limiter.limit("60/hour")
 def subir_imagen(cart: str):
     """Solo administradores. Recibe `imagen` (multipart); la vincula al producto únicamente si no tiene una."""
+    contenido = _archivo_recibido()
+    resultado = imagenes_platos_service().asignar(usuario_actual(), cart, contenido)
+    return responder(ImagenAsignadaOut, resultado, 201)
+
+
+@bp.put("/platos/<cart>/imagen")
+@autenticado
+@limiter.limit("60/hour")
+def reemplazar_imagen(cart: str):
+    """Solo administradores. Pone o reemplaza la imagen del producto (multipart, campo `imagen`)."""
+    contenido = _archivo_recibido()
+    return responder(ImagenAsignadaOut, imagenes_platos_service().reemplazar(usuario_actual(), cart, contenido))
+
+
+@bp.post("/platos/<cart>/imagen/eliminar")
+@autenticado
+@limiter.limit("60/hour")
+def eliminar_imagen(cart: str):
+    """Solo administradores. Desvincula la imagen del producto."""
+    return responder(ImagenAsignadaOut, imagenes_platos_service().eliminar(usuario_actual(), cart))
+
+
+def _archivo_recibido() -> bytes:
     request.max_content_length = MAXIMO_BYTES + 64 * 1024     # el tope general de la API (1 MB) es muy chico para una foto
     archivo = request.files.get("imagen")
     if archivo is None:
         raise ValidationFailed("Falta el archivo en el campo 'imagen'.", "IMAGEN_FALTA")
-    resultado = imagenes_platos_service().asignar(usuario_actual(), cart, archivo.read(MAXIMO_BYTES + 1))
-    return responder(ImagenAsignadaOut, resultado, 201)
+    return archivo.read(MAXIMO_BYTES + 1)

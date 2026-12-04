@@ -147,6 +147,16 @@ class SqlMenuRepository(PreciosQueries):
         return self._exec("UPDATE rtalb SET rtalbnimg = :n WHERE LTRIM(RTRIM(rtalbcart)) = :c "
                           "AND (rtalbnimg IS NULL OR LTRIM(RTRIM(rtalbnimg)) = '')", n=nombre, c=cart)
 
+    def asignar_imagen(self, cart: str, nombre: str) -> int:
+        return self._exec("UPDATE rtalb SET rtalbnimg = :n WHERE LTRIM(RTRIM(rtalbcart)) = :c", n=nombre, c=cart)
+
+    def quitar_imagen(self, cart: str) -> int:
+        return self._exec("UPDATE rtalb SET rtalbnimg = '' WHERE LTRIM(RTRIM(rtalbcart)) = :c", c=cart)
+
+    def otros_usan_imagen(self, nombre: str, cart: str) -> bool:
+        return self._one("SELECT TOP 1 1 AS x FROM rtalb WHERE LTRIM(RTRIM(rtalbnimg)) = :n "
+                         "AND LTRIM(RTRIM(rtalbcart)) <> :c", n=nombre, c=cart) is not None
+
     def nombre_imagen(self, cart: str) -> str | None:
         r = self._one("SELECT rtalbnimg FROM rtalb WHERE rtalbcart = :c", c=cart)
         return (r or {}).get("rtalbnimg") or None

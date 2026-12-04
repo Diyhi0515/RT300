@@ -30,6 +30,13 @@ class RepoImagenes:
     def vincular_imagen_si_vacia(self, cart, nombre):
         self.vinculos.append((cart, nombre))
         return self._filas
+    def asignar_imagen(self, cart, nombre):
+        self.nombre = nombre
+        return 1
+    def quitar_imagen(self, cart):
+        self.nombre = ""
+        return 1
+    def otros_usan_imagen(self, nombre, cart): return nombre == "compartida.jpg"
 
 
 def servicio(tmp_path, repo=None, avisos=None):
@@ -143,6 +150,44 @@ def test_carpeta_no_escribible_responde_503(tmp_path):
     with pytest.raises(ServicioNoDisponible) as e:
         s.asignar(ADMIN, "A1", png())
     assert e.value.status == 503
+
+
+# ───────────── reemplazar y eliminar ─────────────
+def test_reemplazar_cambia_el_nombre_y_borra_el_archivo_anterior(tmp_path):
+    (tmp_path / "vieja.jpg").write_bytes(png())
+    s, repo, avisos = servicio(tmp_path, RepoImagenes(nombre="vieja.jpg"))
+    r = s.reemplazar(ADMIN, "A1", png())
+    assert r["imagen"] == repo.nombre and len(r["imagen"]) <= 40 and (tmp_path / r["imagen"]).is_file()
+    assert not (tmp_path / "vieja.jpg").exists() and avisos == ["invalidar"]
+
+
+def test_eliminar_desvincula_y_borra_el_archivo(tmp_path):
+    (tmp_path / "vieja.jpg").write_bytes(png())
+    s, repo, avisos = servicio(tmp_path, RepoImagenes(nombre="vieja.jpg"))
+    assert s.eliminar(ADMIN, "A1") == {"cart": "A1", "imagen": ""}
+    assert repo.nombre == "" and not (tmp_path / "vieja.jpg").exists() and avisos == ["invalidar"]
+
+
+def test_no_se_borra_un_archivo_que_usa_otro_producto(tmp_path):
+    (tmp_path / "compartida.jpg").write_bytes(png())
+    s, _, _ = servicio(tmp_path, RepoImagenes(nombre="compartida.jpg"))
+    s.eliminar(ADMIN, "A1")
+    assert (tmp_path / "compartida.jpg").is_file()
+
+
+def test_eliminar_sin_imagen_responde_404(tmp_path):
+    s, _, _ = servicio(tmp_path)
+    with pytest.raises(NotFound) as e:
+        s.eliminar(ADMIN, "A1")
+    assert e.value.code == "SIN_IMAGEN"
+
+
+def test_reemplazar_y_eliminar_exigen_administrador(tmp_path):
+    s, _, _ = servicio(tmp_path, RepoImagenes(nombre="vieja.jpg"))
+    with pytest.raises(Forbidden):
+        s.reemplazar(GARZON, "A1", png())
+    with pytest.raises(Forbidden):
+        s.eliminar(GARZON, "A1")
 
 
 # ───────────── lo subido se sirve primero ─────────────

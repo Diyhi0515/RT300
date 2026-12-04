@@ -13,61 +13,59 @@ const archivo = (nombre = 'foto.png', tipo = 'image/png', bytes = 10) =>
 describe('CeldaImagen', () => {
   beforeEach(() => useAvisos.getState().dismiss())
 
-  it('con imagen muestra la miniatura y no ofrece subir otra', () => {
-    renderConProveedores(<CeldaImagen cart="A1" nombre="AGUA" tieneImagen />)
-    expect(screen.getByRole('img', { name: 'Imagen de AGUA' })).toHaveAttribute('src', expect.stringContaining('/menu/platos/A1/imagen'))
-    expect(screen.queryByRole('button', { name: /subir imagen/i })).toBeNull()
-  })
-
-  it('sin imagen sube el archivo como multipart en el campo "imagen"', async () => {
-    let recibido: { campo: FormDataEntryValue | null; tipoContenido: string | null } | null = null
+  it('con imagen abre el modal y permite eliminarla con confirmación', async () => {
+    let llamadas = 0
     servidor.use(
-      rutaHttp.post('*/api/v1/menu/platos/:cart/imagen', async ({ request }) => {
-        const formulario = await request.formData()
-        recibido = { campo: formulario.get('imagen'), tipoContenido: request.headers.get('content-type') }
-        return HttpResponse.json({ cart: 'A1', imagen: 'A1.jpg' }, { status: 201 })
+      rutaHttp.post('*/api/v1/menu/platos/:cart/imagen/eliminar', () => {
+        llamadas++
+        return HttpResponse.json({ cart: 'A1', imagen: '' })
       }),
     )
     const usuario = userEvent.setup()
-    renderConProveedores(<CeldaImagen cart="A1" nombre="AGUA" tieneImagen={false} />)
+    renderConProveedores(<CeldaImagen cart="A1" nombre="AGUA" imagen="A1.jpg" />)
 
-    await usuario.upload(screen.getByLabelText('Elegir imagen de AGUA'), archivo())
+    await usuario.click(screen.getByRole('button', { name: 'Ver imagen de AGUA' }))
+    expect(screen.getByRole('img', { name: 'Imagen actual de AGUA' })).toHaveAttribute(
+      'src',
+      expect.stringContaining('v=A1.jpg'),
+    )
+    await usuario.click(screen.getByRole('button', { name: 'Eliminar imagen' }))
+    expect(llamadas).toBe(0)
+    await usuario.click(screen.getByRole('button', { name: 'Confirmar eliminación' }))
 
-    await waitFor(() => expect(recibido).not.toBeNull())
-    expect((recibido!.campo as Blob).size).toBeGreaterThan(0)
-    expect(recibido!.tipoContenido).toMatch(/^multipart\/form-data; boundary=/)
-    await waitFor(() => expect(useAvisos.getState().notice?.title).toBe('Imagen guardada'))
+    await waitFor(() => expect(useAvisos.getState().notice?.title).toBe('Imagen eliminada'))
+    expect(llamadas).toBe(1)
   })
 
-  it('no envía nada si el archivo no es una imagen o pesa demasiado', async () => {
-    let llamadas = 0
-    servidor.use(rutaHttp.post('*/api/v1/menu/platos/:cart/imagen', () => (llamadas++, HttpResponse.json({}, { status: 201 }))))
+  it('sin imagen se elige un archivo y se guarda con PUT', async () => {
+    let tipoContenido: string | null = null
+    servidor.use(
+      rutaHttp.put('*/api/v1/menu/platos/:cart/imagen', ({ request }) => {
+        tipoContenido = request.headers.get('content-type')
+        return HttpResponse.json({ cart: 'A1', imagen: 'A1-abc.jpg' })
+      }),
+    )
+    const usuario = userEvent.setup()
+    renderConProveedores(<CeldaImagen cart="A1" nombre="AGUA" />)
+
+    await usuario.click(screen.getByRole('button', { name: 'Subir imagen' }))
+    await usuario.upload(screen.getByLabelText('Elegir imagen de AGUA'), archivo())
+    await usuario.click(screen.getByRole('button', { name: 'Guardar imagen' }))
+
+    await waitFor(() => expect(useAvisos.getState().notice?.title).toBe('Imagen guardada'))
+    expect(tipoContenido).toMatch(/^multipart\/form-data/)
+  })
+
+  it('no acepta un archivo que no es imagen o pesa demasiado', async () => {
     const usuario = userEvent.setup({ applyAccept: false })
-    renderConProveedores(<CeldaImagen cart="A1" nombre="AGUA" tieneImagen={false} />)
+    renderConProveedores(<CeldaImagen cart="A1" nombre="AGUA" />)
+    await usuario.click(screen.getByRole('button', { name: 'Subir imagen' }))
     const entrada = screen.getByLabelText('Elegir imagen de AGUA')
 
     await usuario.upload(entrada, archivo('virus.exe', 'application/octet-stream'))
     expect(useAvisos.getState().notice?.message).toMatch(/jpg, png/i)
     await usuario.upload(entrada, archivo('enorme.png', 'image/png', 6 * 1024 * 1024))
     expect(useAvisos.getState().notice?.message).toMatch(/supera 5 mb/i)
-
-    expect(llamadas).toBe(0)
-  })
-
-  it('si el servidor dice que ya tiene imagen, no se anuncia como guardada', async () => {
-    let llamadas = 0
-    servidor.use(
-      rutaHttp.post('*/api/v1/menu/platos/:cart/imagen', () => {
-        llamadas++
-        return HttpResponse.json({ error: { code: 'YA_TIENE_IMAGEN', message: 'El producto ya tiene una imagen.' } }, { status: 409 })
-      }),
-    )
-    const usuario = userEvent.setup()
-    renderConProveedores(<CeldaImagen cart="A1" nombre="AGUA" tieneImagen={false} />)
-
-    await usuario.upload(screen.getByLabelText('Elegir imagen de AGUA'), archivo())
-
-    await waitFor(() => expect(llamadas).toBe(1))
-    expect(useAvisos.getState().notice?.title).not.toBe('Imagen guardada')
+    expect(screen.getByRole('button', { name: 'Guardar imagen' })).toBeDisabled()
   })
 })
