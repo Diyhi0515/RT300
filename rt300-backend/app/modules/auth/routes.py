@@ -3,8 +3,12 @@ from __future__ import annotations
 from flask import Blueprint, current_app, request
 from flask_jwt_extended import get_jwt, jwt_required
 from flask_limiter.util import get_remote_address
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 
 from ...composition import auth_service, emisor_tokens
+from ...core.db import es_fallo_de_conexion
+from ...core.errors import ServicioNoDisponible
 from ...core.respuesta import responder
 from ...core.security import usuario_actual
 from ...core.sesion_cookie import borrar_renovacion, exigir_cabecera_csrf, guardar_renovacion, renovacion_de_la_cookie
@@ -31,7 +35,15 @@ def usuarios():
 @limiter.limit("10 per 10 minutes", key_func=_clave_por_usuario)
 def login():
     body = LoginIn.model_validate(request.get_json(silent=True) or {})
-    resultado = auth_service().login(body.usuario, body.clave)
+    try:
+        resultado = auth_service().login(body.usuario, body.clave)
+    except (DBAPIError, PoolTimeout) as error:
+        if not es_fallo_de_conexion(error):
+            raise
+        raise ServicioNoDisponible(
+            "No se puede conectar a la base de datos. Intenta iniciar sesión más tarde.",
+            "BASE_DE_DATOS_NO_DISPONIBLE",
+        ) from error
     datos = emisor_tokens().emitir(resultado.usuario, resultado.local, body.clave)
     renovacion = datos.pop("refresh_token")
     respuesta, status = responder(LoginOut, datos)

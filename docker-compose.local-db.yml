@@ -16,6 +16,7 @@ services:
       COOKIE_SECURE: "false"
       PROXY_HOPS: "1"
       REVOCADOS_DB: /data/app/revocados.sqlite
+      AJUSTES_DB: /data/app/ajustes.sqlite         # nombre del negocio puesto desde el administrador
       REDIS_URL: ""
 
       DB_DRIVER: ODBC Driver 18 for SQL Server
@@ -38,12 +39,14 @@ services:
       MENU_CACHE_SECONDS: "${MENU_CACHE_SECONDS:-300}"
       RATE_LIMIT_DEFAULT: "${RATE_LIMIT_DEFAULT:-300 per minute}"
       IMAGENES_DIR: /data/imagenes
+      IMAGENES_SUBIDAS_DIR: /data/subidas
       IMAGENES_CACHE_DIR: /data/cache
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
       - "${IMAGENES_DIR:-./img/Restaurantes}:/data/imagenes:ro"
       - imagenes_cache:/data/cache
+      - imagenes_subidas:/data/subidas              # imágenes subidas desde el administrador
       - app_data:/data/app
     healthcheck:
       test: ["CMD", "python", "-c", "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:5000/api/v1/health',timeout=5).status == 200 else 1)"]
@@ -65,4 +68,5 @@ services:
 
 volumes:
   imagenes_cache:
+  imagenes_subidas:
   app_data:

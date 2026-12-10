@@ -131,7 +131,7 @@ sequenceDiagram
     participant WS as Servicio de comandas
 
     G->>FE: Guardar
-    FE->>API: POST /api/v1/comandas {folio, cuenta, items[], glosa}
+    FE->>API: POST /api/v1/folios/{nfol}/cuentas/{ncta}/comandas (Idempotency-Key)
     API->>API: Validar (Pydantic) + permisos (JWT)
     API->>REPO: siguiente_ntmp()
     REPO->>DB: NroSerial rtsrl/rtsrlntmp
@@ -143,15 +143,13 @@ sequenceDiagram
     WS->>DB: lee rttmp, crea rtcoh/rtcda, imprime
     WS-->>GW: resultado
     GW-->>API: ResultadoGateway(ok, codigo, mensaje)
-    API-->>FE: 201 {ntmp, estado}
+    API-->>FE: 201 {ntmp, comanda}
     FE-->>G: "Comanda enviada" + vuelve a Mesas
 ```
 
-### Mejora propuesta (sin cambiar la lógica)
-Hoy, si el servicio falla **después** del `COMMIT`, las filas de `rttmp` quedan huérfanas. En el nuevo sistema:
-- Se registra el resultado del gateway y se devuelve un error claro (`GATEWAY_UNAVAILABLE`) al cliente.
-- Se puede **reintentar** la invocación con el mismo `ntmp` (idempotente) sin volver a insertar `rttmp`.
-- Con `FakeGateway` el flujo completo se puede probar sin el servicio real.
+### Resultado incierto después del envío
+
+Si se pierde la respuesta después del `COMMIT`, las filas de `rttmp` permanecen y el resultado puede quedar sin confirmar. La UI consulta el intento con `GET /api/v1/folios/{nfol}/cuentas/{ncta}/comandas/intento` y la misma `Idempotency-Key`. La consulta recupera el resultado confirmado, cuando existe, sin invocar nuevamente al servicio. El contrato vigente está en [Comandas](01-backend-flask.md#comandas).
 
 ### Otras operaciones que usan el servicio externo
 

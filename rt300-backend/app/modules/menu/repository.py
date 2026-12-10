@@ -29,26 +29,30 @@ class SqlMenuRepository(PreciosQueries):
                           "FROM rtssm WHERE rtssmstat = 1 ORDER BY rtssmcsme, rtssmcssm")
 
     # ───────────── Platos ─────────────
-    def platos(self, cloc: int, csme: int, cssm: int) -> list[dict]:
+    def platos(self, cloc: int, csme: int, cssm: int, *, precio_cuenta: tuple[int, int, int] | None = None) -> list[dict]:
         """Platos con el precio con el que se cobra (mismo tipo y entidad que la ficha del plato).
 
         Buscar el precio solo por artículo recorría toda `inpva` una vez por plato (índice por tipo, entidad y artículo):
         ~600 ms para una sección de 546 platos. Con tipo y entidad es una búsqueda por índice (~40 ms).
         """
-        tent, entg = self.entidad_de_precio(cloc)
+        tent, entg, lpre = precio_cuenta if precio_cuenta is not None else (*self.entidad_de_precio(cloc), 0)
         return self._rows("""
             SELECT a.inartdesc AS descripcion, b.rtalbcart AS cart, b.rtalbcsme AS csme, b.rtalbcssm AS cssm,
                    b.rtalbnimg AS imagen, a.inartmfra AS mfra,
-                   COALESCE(p.inpvapvta, 0) AS pvta, COALESCE(c.gbconabre, 'Bs.') AS moneda
+                   COALESCE(CASE :lpre WHEN 1 THEN p.inpvapvt1 WHEN 2 THEN p.inpvapvt2
+                            WHEN 3 THEN p.inpvapvt3 WHEN 4 THEN p.inpvapvt4 ELSE p.inpvapvta END, 0) AS pvta,
+                   COALESCE(c.gbconabre, 'Bs.') AS moneda, p.inpvamven AS moneda_origen
               FROM rtalb b
               JOIN inart a ON a.inartcart = b.rtalbcart
               LEFT JOIN inpva p ON p.inpvatent = :tent AND p.inpvaentg = :entg AND p.inpvacart = b.rtalbcart
               LEFT JOIN gbcon c ON c.gbconcorr = p.inpvamven AND c.gbconpfij = 10
              WHERE a.inartmrcb = 0 AND b.rtalbstat = 1 AND b.rtalbcsme = :csme
+               AND (:con_precio = 0 OR p.inpvacart IS NOT NULL)
                AND (:cssm = 0 OR b.rtalbcssm = :cssm)
                AND (EXISTS (SELECT 1 FROM rtacp x WHERE x.rtacpcart = b.rtalbcart AND x.rtacpcloc = :cloc)
                     OR b.rtalbmprd = 'N')
-             ORDER BY a.inartdesc""", cloc=cloc, csme=csme, cssm=cssm, tent=tent, entg=entg)
+             ORDER BY a.inartdesc""", cloc=cloc, csme=csme, cssm=cssm, tent=tent, entg=entg, lpre=lpre,
+                          con_precio=int(precio_cuenta is not None))
 
     def alb(self, cart: str) -> PlatoAlb | None:
         r = self._one("SELECT b.rtalbcart, a.inartdesc, b.rtalbcsme, b.rtalbcssm, b.rtalbmcom, b.rtalbmprd, b.rtalbcbas "

@@ -2,6 +2,7 @@ import { MarcoPanel } from '@/shared/ui/MarcoPanel'
 import { useState } from 'react'
 import { ChevronDown, LayoutGrid, ListFilter, Search, X } from 'lucide-react'
 import { usePlatos } from '../hooks'
+import type { CuentaPrecio } from '../api'
 import { nombreLegible } from '../nombreLegible'
 import type { ItemComanda, Plato, SeccionMenu } from '../types'
 import { IconoSeccion } from './IconoSeccion'
@@ -10,6 +11,7 @@ import { ModalSubsecciones } from './ModalSubsecciones'
 import { CargadorDiferido } from '@/shared/ui/Cargador'
 
 interface ProductosComandaProps {
+  cuentaPrecio: CuentaPrecio
   seccion: SeccionMenu
   subseccion: number
   busqueda: string
@@ -23,6 +25,7 @@ interface ProductosComandaProps {
 const SOBRANTE_MINIMO = 80
 
 export function ProductosComanda({
+  cuentaPrecio,
   seccion,
   subseccion,
   busqueda,
@@ -40,7 +43,7 @@ export function ProductosComanda({
       : nombreLegible(
           seccion.subsecciones.find((x) => x.codigo === subseccion)?.nombre ?? 'Subcategoría',
         )
-  const platos = usePlatos(seccion.codigo, subseccion)
+  const platos = usePlatos(seccion.codigo, subseccion, cuentaPrecio)
   const texto = busqueda.trim().toLowerCase()
   const visibles = (platos.data ?? []).filter(
     (p) => !texto || p.nombre.toLowerCase().includes(texto) || p.id.toLowerCase().includes(texto),

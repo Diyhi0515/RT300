@@ -1,5 +1,8 @@
 from app.core.cache import CacheTTL
 from app.modules.menu.cache import MenuRepoConCache
+from app.modules.menu.ports import Precio
+from app.modules.menu.service import MenuService
+from tests.unit.fakes import GARZON
 
 
 class RepoMenuFalso:
@@ -55,3 +58,28 @@ def test_sin_cache_cuando_el_ttl_es_cero():
     repo.secciones(2)
     repo.secciones(2)
     assert len(interno.llamadas) == 2
+
+
+def test_menu_de_cuenta_y_ficha_de_cobro_coinciden_con_lista_y_conversion(monkeypatch):
+    class RepoPrecios:
+        def platos(self, cloc, csme, cssm, *, precio_cuenta):
+            assert precio_cuenta == (1, 2, 3)
+            return [{"cart": "A1", "pvta": 4, "moneda_origen": 2}]
+
+        def precio(self, cart, tent, entg):
+            assert (tent, entg) == (1, 2)
+            return Precio(lista={0: 10, 3: 4}, moneda=2)
+
+        def extras(self, csme, cssm):
+            return [{"cart": "E1", "impt": 2, "cmon": 2}]
+
+        def tipo_cambio_venta(self):
+            return 7
+
+    menu = MenuService(RepoPrecios())
+    monkeypatch.setattr(menu, "_alb", lambda cart: cart)
+    monkeypatch.setattr(menu, "_ficha", lambda u, alb, pvta, cpxc: {"pvta": pvta})
+    plato = menu.platos_de_cuenta(GARZON, 1, 0, 1, 2, 3)[0]
+    assert plato["pvta"] == menu.datos_plato(GARZON, "A1", 2, 1, 3, "N")["pvta"] == 28
+    extra = menu.extras_de_cuenta(GARZON, 1, 0)[0]
+    assert extra["impt"] == menu.datos_extra(GARZON, "E1", 2, 2, "N")["pvta"] == 14

@@ -84,7 +84,7 @@ def create_app(config: Config | None = None) -> Flask:
     cors.init_app(app, resources={r"/api/*": {
         "origins": list(cfg.cors_origins),
         "methods": ["GET", "POST", "PUT", "PATCH", "OPTIONS"],
-        "allow_headers": ["Authorization", "Content-Type", "X-Request-ID", "X-Requested-With"],
+        "allow_headers": ["Authorization", "Content-Type", "X-Request-ID", "X-Requested-With", "Idempotency-Key"],
         "supports_credentials": True,
         "expose_headers": ["X-Request-ID", "Retry-After"],
         "max_age": 600,

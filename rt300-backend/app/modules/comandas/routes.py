@@ -1,11 +1,17 @@
 from __future__ import annotations
 
-from flask import Blueprint, request
+import hashlib
+import json
+import re
 
-from ...composition import administrar_comandas_service, armar_comanda_service, guardar_comanda_service
+from flask import Blueprint, current_app, jsonify, request
+
+from ...composition import administrar_comandas_service, armar_comanda_service
+from ...core.errors import Conflict, ValidationFailed
 from ...core.respuesta import responder
 from ...core.security import autenticado, usuario_actual
 from ...extensions import limiter
+from .intentos import consultar_intento, enviar_una_vez
 from .schemas import (
     AccionComandaOut,
     AdministrarComandasOut,
@@ -25,14 +31,37 @@ bp = Blueprint("comandas", __name__)
 def enviar(nfol: int, ncta: int):
     """Único camino para guardar una comanda: el cliente elige, el servidor valida y arma precios, insumos y textos."""
     b = EnviarComandaIn.model_validate(request.get_json(silent=True) or {})
-    return responder(ComandaGuardadaOut, armar_comanda_service().enviar(usuario_actual(), nfol, ncta, b), 201)
+    u = usuario_actual()
+    clave = request.headers.get("Idempotency-Key")
+    if clave is None:
+        return responder(ComandaGuardadaOut, armar_comanda_service().enviar(u, nfol, ncta, b), 201)
+    if not re.fullmatch(r"[0-9a-f]{32}", clave):
+        raise ValidationFailed("Identificador de envío inválido.")
+    alcance = json.dumps([u.cloc, u.usuario, nfol, ncta])
+    huella = hashlib.sha256(b.model_dump_json().encode()).hexdigest()
+    resultado = enviar_una_vez(
+        current_app.config["APP_CONFIG"].revocados_db, clave, alcance, huella,
+        lambda: armar_comanda_service().enviar(u, nfol, ncta, b),
+    )
+    return responder(ComandaGuardadaOut, resultado, 201)
+
+
+@bp.get("/folios/<int:nfol>/cuentas/<int:ncta>/comandas/intento")
+@autenticado
+def estado_intento(nfol: int, ncta: int):
+    u = usuario_actual()
+    clave = request.headers.get("Idempotency-Key", "")
+    if not re.fullmatch(r"[0-9a-f]{32}", clave):
+        raise ValidationFailed("Identificador de envío inválido.")
+    alcance = json.dumps([u.cloc, u.usuario, nfol, ncta])
+    return jsonify(consultar_intento(current_app.config["APP_CONFIG"].revocados_db, clave, alcance))
 
 
 @bp.post("/comandas/<int:ntmp>/reintentar")
 @autenticado
 def reintentar(ntmp: int):
-    b = ReintentarIn.model_validate(request.get_json(silent=True) or {})
-    return responder(ComandaGuardadaOut, guardar_comanda_service().reintentar(usuario_actual(), ntmp, b.nfol, b.ncta, b.glos))
+    ReintentarIn.model_validate(request.get_json(silent=True) or {})
+    raise Conflict("Verifica las comandas de la mesa. El reenvío directo de transacciones está deshabilitado.", "REINTENTO_NO_SEGURO")
 
 
 @bp.get("/folios/<int:nfol>/comandas")

@@ -23,7 +23,9 @@ class MenuRepoConCache:
     def subsecciones(self) -> list[dict]:
         return self._guardado("subsecciones")
 
-    def platos(self, cloc: int, csme: int, cssm: int) -> list[dict]:
+    def platos(self, cloc: int, csme: int, cssm: int, *, precio_cuenta: tuple[int, int, int] | None = None) -> list[dict]:
+        if precio_cuenta is not None:
+            return self._interno.platos(cloc, csme, cssm, precio_cuenta=precio_cuenta)
         return self._guardado("platos", cloc, csme, cssm)
 
     def extras(self, csme: int, cssm: int) -> list[dict]:

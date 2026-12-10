@@ -159,13 +159,14 @@ flowchart TD
     TXT --> ADD
     CPD --> ADD
     ADD --> GU[Guardar]
-    GU --> POST[POST /comandas]
+    GU --> POST["POST /folios/{nfol}/cuentas/{ncta}/comandas"]
     POST -->|ok| MESAS[Volver a Mesas + toast]
-    POST -->|error gateway| ERR[Toast con reintentar]
+    POST -->|resultado incierto| ERR[Verificar registro]
 ```
 
-### 5.3 Guardar con reintento
-Si el backend responde `GATEWAY_UNAVAILABLE`, la UI **conserva el carrito** y ofrece «Reintentar» (`POST /comandas/{ntmp}/reintentar`), sin duplicar la comanda.
+### 5.3 Verificar el registro
+
+Si el resultado del envío es incierto, la UI conserva el carrito y la `Idempotency-Key` del intento, y ofrece **Verificar registro**. El botón consulta `GET /folios/{nfol}/cuentas/{ncta}/comandas/intento` con la misma clave. Un registro confirmado muestra la referencia original. Un resultado sin confirmar mantiene bloqueado **Registrar**. Si el servidor devuelve `sin_registro`, **Registrar** vuelve a estar disponible y usa la misma clave.
 
 ---
 

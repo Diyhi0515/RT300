@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from ...core.acceso import exigir_local
-from ...core.errors import NotFound, ValidationFailed
+from ...core.errors import Conflict, NotFound, ValidationFailed
 from ...domain.usuario import Usuario
 from .ajustes import aplicar_ajustes
 from .insumos import insumos_del_plato
@@ -69,6 +69,7 @@ class ArmarComandaService:
 
     # ───────────── Un plato y sus complementos ─────────────
     def _agregar_plato(self, u: Usuario, it: ItemEnviarIn, ficha: FichaComanda, par: ParametrosComanda, c: _Comanda) -> None:
+        self._verificar_precio(it.precio_visto, ficha)
         numero = c.siguiente()
         ccpd = self._centro(u, it, ficha)
         c.rtcda.append(self._linea(u, numero, it.cant, ficha, par, ccpd, glos=it.glos, padre=0))
@@ -88,11 +89,21 @@ class ArmarComandaService:
         for pedido in pedidos:
             extra = self._extra_valido(pedido.cart, ficha.cart, disponibles)
             ficha_extra = self._catalogo.ficha_extra(u, extra, par.cpxc)
+            self._verificar_precio(pedido.precio_visto, ficha_extra)
             numero = c.siguiente()
             c.rtcda.append(self._linea(u, numero, pedido.cant, ficha_extra, par, ficha_extra.ccpd, glos="", padre=padre))
             insumos, componentes = insumos_del_plato(numero, pedido.cant, ficha_extra, par, ficha_extra.ccpd)
             c.rtcia += insumos
             c.rtcic += componentes
+
+    @staticmethod
+    def _verificar_precio(visto: float | None, ficha: FichaComanda) -> None:
+        if visto is not None and visto != ficha.pvta:
+            raise Conflict(
+                f"Cambió el precio de {ficha.descripcion or ficha.cart}. "
+                "Quita el producto y vuelve a agregarlo para revisar el precio actual.",
+                "PRECIO_CAMBIO",
+            )
 
     @staticmethod
     def _extra_valido(cart: str, plato: str, disponibles: dict[str, ExtraFicha]) -> ExtraFicha:

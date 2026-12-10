@@ -193,15 +193,20 @@ Hay una colección lista para importar en Bruno/Postman: [`docs/bruno/RT300.post
 | `POST /menu/platos/{cart}/imagen/eliminar` | *(nuevo, solo admin)* deja `rtalbnimg` vacía y borra el archivo subido si ningún otro producto lo usa; `200 {cart, imagen: ""}`, `404 SIN_IMAGEN`. La carpeta heredada no se toca |
 
 ### comandas
-| Método y ruta | Reemplaza |
+
+Todas las rutas llevan el prefijo `/api/v1` y requieren una sesión autenticada.
+
+| Método y ruta | Comportamiento |
 |---|---|
-| `POST /folios/{nfol}/cuentas/{ncta}/comandas` | *(nuevo, el camino normal)* `f1000_guardar_rt300c` + `f5944_invocar_web_service`. El cliente envía solo `{ glos?, items: [{ cart, cant }] }`; el servidor calcula precio (con la lista de la cuenta), centro de producción e insumos y escribe `rttmp` como lo hacía el navegador antiguo |
-| `POST /comandas` | mismo flujo en bajo nivel: el cliente envía las filas completas (`rtcda`, `rttac`, `rttco`, `rtcia`, `rtcic`) |
-| `POST /comandas/{ntmp}/reintentar` | *(nuevo)* reinvoca al servicio sin reinsertar `rttmp` |
-| `GET  /folios/{nfol}/comandas?mesa=` | `aministrar_comandas_rt300a` (panel ADMIN) |
+| `POST /folios/{nfol}/cuentas/{ncta}/comandas` | Alta de comanda. Recibe `{ glos?, items: [{ cart, cant, precio_visto?, … }] }`. El servidor calcula los precios de la cuenta, construye las filas de `rttmp` y devuelve `201 { ntmp, comanda }`. Con la misma `Idempotency-Key` y el mismo contenido, devuelve el resultado confirmado del intento original o `409 COMANDA_PENDIENTE` si aún es incierto. |
+| `GET /folios/{nfol}/cuentas/{ncta}/comandas/intento` | Consulta de solo lectura con la misma `Idempotency-Key`. Devuelve `registrada` (con `resultado`), `sin_confirmar` o `sin_registro`. |
+| `POST /comandas/{ntmp}/reintentar` | Ruta heredada deshabilitada. Para una solicitud válida devuelve `409 REINTENTO_NO_SEGURO`. |
+| `GET /folios/{nfol}/comandas` | Lista las comandas vigentes del folio. Recibe `mesa` en la consulta. Una mesa válida sin comandas devuelve `200` con `comandas`, `detalle` y `motivos` vacíos. |
 | `GET  /comandas/motivos-eliminacion` | `rtmtr` |
 | `POST /comandas/eliminar` | `f1000_eliminar_comanda_rt300a` (el backend valida la clave del autorizador) |
-| `POST /comandas/reimprimir` | `f1000_reimprimir_comanda_rt300a` |
+| `POST /comandas/reimprimir` | `f1000_reimprimir_comanda_rt300a` (motivo y usuario autorizador, como en el PHP anterior). |
+
+La clave de idempotencia es una cadena de 32 dígitos hexadecimales en minúscula. El frontend la envía al registrar y verificar. El alta conserva compatibilidad con clientes que omiten la cabecera, cuyas solicitudes se procesan como envíos independientes.
 
 ### cuentas (RT303)
 | Método y ruta | Reemplaza |

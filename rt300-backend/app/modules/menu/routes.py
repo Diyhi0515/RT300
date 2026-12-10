@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from flask import Blueprint, current_app, request
 
-from ...composition import imagenes_platos_service, menu_service
+from ...composition import contexto_precio_cuenta, imagenes_platos_service, menu_service
 from ...core.errors import ValidationFailed
 from ...core.respuesta import responder
 from ...core.security import autenticado, usuario_actual
@@ -27,6 +27,16 @@ def _cache() -> int:
     return current_app.config["APP_CONFIG"].menu_cache_seconds
 
 
+def _cuenta(u):
+    if "folio" not in request.args and "cuenta" not in request.args:
+        return None
+    folio = request.args.get("folio", type=int)
+    cuenta = request.args.get("cuenta", type=int)
+    if not folio or not cuenta or folio < 0 or cuenta < 0:
+        raise ValidationFailed("Indica un folio y una cuenta válidos.")
+    return contexto_precio_cuenta(u, folio, cuenta)
+
+
 @bp.get("/secciones")
 @autenticado
 def secciones():
@@ -37,6 +47,9 @@ def secciones():
 @autenticado
 def platos(csme: int, cssm: int):
     u = usuario_actual()
+    ctx = _cuenta(u)
+    if ctx is not None:
+        return responder(PlatosOut, {"platos": menu_service().platos_de_cuenta(u, csme, cssm, ctx.tent, ctx.entg, ctx.lpre)})
     # El administrador cambia las imágenes: si el navegador guardara la lista, seguiría viendo la anterior.
     cache_seg = 0 if u.rol == "admin" else _cache()
     return responder(PlatosOut, {"platos": menu_service().platos(u, csme, cssm)}, cache_seg=cache_seg)
@@ -45,6 +58,9 @@ def platos(csme: int, cssm: int):
 @bp.get("/secciones/<int:csme>/<int:cssm>/extras")
 @autenticado
 def extras(csme: int, cssm: int):
+    u = usuario_actual()
+    if _cuenta(u) is not None:
+        return responder(ExtrasOut, {"extras": menu_service().extras_de_cuenta(u, csme, cssm)})
     return responder(ExtrasOut, {"extras": menu_service().extras(csme, cssm)}, cache_seg=_cache())
 
 

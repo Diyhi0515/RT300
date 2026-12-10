@@ -2,8 +2,9 @@
 import pytest
 from pydantic import ValidationError
 
-from app.core.errors import DomainError, Forbidden, NotFound
+from app.core.errors import Conflict, DomainError, Forbidden, NotFound
 from app.modules.comandas.armar import ArmarComandaService
+from app.modules.comandas.guardar import filas_rttmp
 from app.modules.comandas.ports import (
     ComponenteFicha,
     ContextoPrecios,
@@ -85,6 +86,30 @@ def test_el_precio_sale_del_catalogo_no_del_cliente():
 def test_el_cliente_no_puede_enviar_un_precio():
     esquema = EnviarComandaIn.model_validate({"items": [{"cart": "A1", "cant": 1, "pvta": 0.01, "impt": 0.01}]})
     assert not hasattr(esquema.items[0], "pvta")        # el campo ni siquiera existe en el esquema
+
+
+def test_precio_visto_distinto_bloquea_la_comanda_antes_de_guardar():
+    s, guardar = armar({"A1": AGUA})
+    enviar = EnviarComandaIn.model_validate({"items": [{"cart": "A1", "cant": 1, "precio_visto": 7}]})
+    with pytest.raises(Conflict) as error:
+        s.enviar(GARZON, 10, 1, enviar)
+    assert error.value.code == "PRECIO_CAMBIO"
+    assert guardar.recibido is None
+
+
+@pytest.mark.parametrize(("lista", "precio", "importe"), [(3, 28, 56), (0, 0, 0)])
+def test_cobro_de_dos_unidades_con_precio_de_la_cuenta(lista, precio, importe):
+    class RepoListaCuenta(RepoArmar):
+        def contexto_precios(self, f, c, cloc):
+            return ContextoPrecios(1, 2, lista)
+
+    ficha = FichaComanda(cart="A1", descripcion="AGUA", pvta=precio, ccpd=22, cbas=1)
+    s, guardar = armar({"A1": ficha}, RepoListaCuenta())
+    envio = EnviarComandaIn.model_validate({"items": [{"cart": "A1", "cant": 2, "precio_visto": precio}]})
+    s.enviar(GARZON, 10, 1, envio)
+    assert s._catalogo.pedidas == [("A1", ContextoPrecios(1, 2, lista), "S")]
+    fila = filas_rttmp(guardar.recibido)[1][0]
+    assert (fila[2], fila[3], fila[5]) == (2, precio, importe)
 
 
 def test_items_numerados_y_lineas_repetidas_se_conservan():

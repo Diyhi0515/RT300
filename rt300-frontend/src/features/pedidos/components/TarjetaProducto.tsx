@@ -51,7 +51,7 @@ function TarjetaProductoBase({ plato, cantidad, indice, alCambiarCantidad }: Tar
         </h3>
         <div className="flex flex-col items-start gap-1.5 [&>:not(p)]:self-end">
           <p className="shrink-0 text-sm font-extrabold tabular-nums text-primary lg:text-lg">
-            {formatoMoneda(plato.precio)}
+            {formatoMoneda(plato.precio, plato.moneda)}
           </p>
           {cantidad === 0 ? (
             <button

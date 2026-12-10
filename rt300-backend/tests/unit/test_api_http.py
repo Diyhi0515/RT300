@@ -5,12 +5,24 @@ import json
 
 import pytest
 from flask import jsonify
+from sqlalchemy import create_engine
+from sqlalchemy.exc import OperationalError
 
 from app import create_app
 from app.config import Config
+from app.core.db import SqlUnitOfWork
 from app.core.errors import Unauthorized
 from app.domain.usuario import Usuario
 from app.extensions import limiter
+from app.integrations.comandas.fake_gateway import FakeGateway
+from app.modules.comandas.administrar import AdministrarComandasService
+from app.modules.comandas.armar import ArmarComandaService
+from app.modules.comandas.catalogo_menu import CatalogoDesdeMenu
+from app.modules.comandas.guardar import GuardarComandaService
+from app.modules.comandas.ports import ContextoPrecios, ParametrosComanda
+from app.modules.comandas.repository import SqlComandasRepository
+from app.modules.menu.ports import PlatoAlb, Precio
+from app.modules.menu.service import MenuService
 
 ORIGEN = "http://localhost:5173"
 
@@ -187,6 +199,24 @@ def test_el_login_entrega_el_acceso_en_el_cuerpo_y_la_renovacion_solo_en_cookie_
     assert "HttpOnly" in cookie and "SameSite=Strict" in cookie and "Path=/api/v1/auth" in cookie
 
 
+@pytest.mark.parametrize(("sqlstate", "status", "codigo"), [
+    ("08001", 503, "BASE_DE_DATOS_NO_DISPONIBLE"),
+    ("08S01", 503, "BASE_DE_DATOS_NO_DISPONIBLE"),
+    ("HYT00", 503, "BASE_DE_DATOS_NO_DISPONIBLE"),
+    ("42000", 500, "ERROR_INTERNO"),
+])
+def test_login_distingue_base_caida_de_error_sql(cliente, monkeypatch, sqlstate, status, codigo):
+    class AuthConErrorSql:
+        def login(self, usuario, clave):
+            raise OperationalError(None, None, Exception(sqlstate, "detalle interno del controlador"))
+
+    monkeypatch.setattr("app.modules.auth.routes.auth_service", AuthConErrorSql)
+    respuesta = cliente.post("/api/v1/auth/login", json={"usuario": "GP1", "clave": "x"})
+    assert respuesta.status_code == status
+    assert respuesta.get_json()["error"]["code"] == codigo
+    assert "detalle interno" not in respuesta.get_data(as_text=True)
+
+
 def test_la_cookie_exige_https_fuera_de_desarrollo():
     assert Config(env="production", cookie_secure="").cookie_segura is True
     assert Config(env="development", cookie_secure="").cookie_segura is False
@@ -270,6 +300,109 @@ class ServicioImagenFalso:
 def _subir(cliente, acceso, contenido=b"x" * 10, campo="imagen"):
     return cliente.post("/api/v1/menu/platos/A1/imagen", headers={"Authorization": f"Bearer {acceso}"},
                         data={campo: (io.BytesIO(contenido), "foto.png")}, content_type="multipart/form-data")
+
+
+def test_ficha_distingue_producto_inexistente_de_producto_sin_precio(cliente, sesion, monkeypatch):
+    class MenuRepoFalso:
+        def alb(self, cart):
+            return object() if cart == "SIN-PRECIO" else None
+
+        def precio(self, cart, tent, entg):
+            assert cart == "SIN-PRECIO", "un producto inexistente no debe consultar el precio"
+            return None
+
+    monkeypatch.setattr("app.modules.menu.routes.menu_service", lambda: MenuService(MenuRepoFalso()))
+    acceso = sesion.get_json()["access_token"]
+    headers = {"Authorization": f"Bearer {acceso}"}
+    falta = cliente.get("/api/v1/menu/platos/INEXISTENTE", headers=headers)
+    sin_precio = cliente.get("/api/v1/menu/platos/SIN-PRECIO", headers=headers)
+    assert falta.status_code == sin_precio.status_code == 404
+    assert falta.get_json()["error"]["code"] == "PLATO_NO_EXISTE"
+    assert "no existe en el catálogo" in falta.get_json()["error"]["message"]
+    assert sin_precio.get_json()["error"]["code"] == "SIN_PRECIO"
+    assert "no tiene un precio de venta configurado" in sin_precio.get_json()["error"]["message"]
+
+
+def test_listar_comandas_devuelve_200_solo_para_una_mesa_valida_sin_comandas(cliente, sesion, monkeypatch):
+    class RepoMesaVacia:
+        def local_de_folio(self, folio):
+            return {10: 2, 11: 3}.get(folio)
+
+        def mesa_del_folio_abierto(self, folio):
+            return "M1" if folio == 10 else None
+
+        def detalle_vigente(self, folio):
+            return []
+
+        def comandas_vigentes(self, folio):
+            return []
+
+    servicio = AdministrarComandasService(RepoMesaVacia(), None, None)
+    monkeypatch.setattr("app.modules.comandas.routes.administrar_comandas_service", lambda: servicio)
+    acceso = sesion.get_json()["access_token"]
+    headers = {"Authorization": f"Bearer {acceso}"}
+    vacia = cliente.get("/api/v1/folios/10/comandas?mesa=M1", headers=headers)
+    assert vacia.status_code == 200
+    assert vacia.get_json() == {"comandas": [], "detalle": [], "motivos": []}
+    for folio, mesa, status, codigo in [
+        (10, "M2", 404, "SIN_COMANDAS"),
+        (11, "M1", 403, "OTRO_LOCAL"),
+        (12, "M1", 404, "FOLIO_NO_EXISTE"),
+    ]:
+        error = cliente.get(f"/api/v1/folios/{folio}/comandas?mesa={mesa}", headers=headers)
+        assert error.status_code == status
+        assert error.get_json()["error"]["code"] == codigo
+
+
+def test_registra_comanda_con_extra_en_subseccion_cero(cliente, sesion, monkeypatch):
+    class RepoComandaPrueba(SqlComandasRepository):
+        def local_de_folio(self, folio):
+            return 2
+
+        def cuenta_abierta(self, folio, cuenta):
+            return True
+
+        def contexto_precios(self, folio, cuenta, local):
+            return ContextoPrecios(0, 0, 0)
+
+        def parametros_comanda(self):
+            return ParametrosComanda(cpxc="N", decimales=2, tcam=1)
+
+        def siguiente_transaccion(self):
+            return 42
+
+    class MenuPrueba:
+        def alb(self, cart):
+            return PlatoAlb(cart, cart, 1, 0, False, False, 1)
+
+        def precio(self, cart, tent, entg):
+            return Precio({0: 8}, 1)
+
+        def insumos_de(self, carts):
+            return []
+
+        def extras(self, seccion, subseccion):
+            assert (seccion, subseccion) == (1, 0)
+            return [{"cart": "E1", "descripcion": "QUESO", "impt": 5, "cmon": 1}]
+
+    engine = create_engine("sqlite://")
+    with engine.connect() as db:
+        columnas = ", ".join(f"rttmpgl{i:02d}" for i in range(1, 20))
+        db.exec_driver_sql(f"CREATE TABLE rttmp (rttmpntra, rttmptipo, {columnas})")
+        db.commit()
+        repo = RepoComandaPrueba(db)
+        guardar = GuardarComandaService(repo, SqlUnitOfWork(db), FakeGateway())
+        servicio = ArmarComandaService(repo, CatalogoDesdeMenu(MenuService(MenuPrueba())), guardar)
+        monkeypatch.setattr("app.modules.comandas.routes.armar_comanda_service", lambda: servicio)
+        acceso = sesion.get_json()["access_token"]
+        respuesta = cliente.post("/api/v1/folios/10/cuentas/1/comandas", headers={"Authorization": f"Bearer {acceso}"},
+                                 json={"items": [{"cart": "P1", "cant": 1, "extras": [{"cart": "E1", "cant": 2}]}]})
+        assert respuesta.status_code == 201
+        assert respuesta.get_json()["ntmp"] == 42
+        assert respuesta.get_json()["comanda"] > 0
+        filas = db.exec_driver_sql("""SELECT rttmpgl01, rttmpgl03, rttmpgl04, rttmpgl06, rttmpgl11
+                                      FROM rttmp WHERE rttmpntra = 42 AND rttmptipo = 1 ORDER BY rttmpgl05""").all()
+        assert filas == [("P1", "1.0", "8.0", "8.0", "0"), ("E1", "2.0", "5.0", "10.0", "1")]
 
 
 def test_subir_imagen_acepta_un_archivo_mayor_al_tope_general_de_1mb(cliente, sesion, monkeypatch):

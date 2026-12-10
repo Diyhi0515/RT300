@@ -3,10 +3,13 @@ import { CirclePlus, Minus, Plus } from 'lucide-react'
 import { formatoMoneda } from '@/features/salon/formato'
 import { Modal } from '@/shared/ui/Modal'
 import { useExtrasPlato } from '../hooks'
+import type { CuentaPrecio } from '../api'
+import { importeLineaComanda } from '../calculos'
 import { MAXIMO_CANTIDAD_PRODUCTO, MAXIMO_EXTRAS_PRODUCTO } from '../limites'
 import type { ExtraElegido } from '../types'
 
 interface ExtrasProductoModalProps {
+  cuentaPrecio: CuentaPrecio
   producto: string
   seccion?: number
   subseccion?: number
@@ -19,22 +22,23 @@ const paso =
   'grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg transition active:scale-90 disabled:cursor-not-allowed disabled:opacity-40'
 
 export function ExtrasProductoModal({
+  cuentaPrecio,
   producto,
   seccion,
-  subseccion,
+  subseccion = 0,
   actual,
   alGuardar,
   alCerrar,
 }: ExtrasProductoModalProps) {
-  const extras = useExtrasPlato(seccion, subseccion)
+  const extras = useExtrasPlato(seccion, subseccion, cuentaPrecio)
   const [cantidades, setCantidades] = useState<Record<string, number>>(() =>
     Object.fromEntries((actual ?? []).map((e) => [e.codigo, e.cantidad])),
   )
 
   const disponibles = extras.data ?? []
   const elegidos = disponibles.filter((e) => (cantidades[e.codigo] ?? 0) > 0)
-  const total = elegidos.reduce((suma, e) => suma + e.precio * (cantidades[e.codigo] ?? 0), 0)
-  const sinContexto = !seccion || !subseccion
+  const total = elegidos.reduce((suma, e) => suma + importeLineaComanda(cantidades[e.codigo] ?? 0, e.precio), 0)
+  const sinContexto = !seccion
 
   const cambiar = (codigo: string, delta: number) =>
     setCantidades((previas) => {
@@ -113,7 +117,7 @@ export function ExtrasProductoModal({
                     {e.nombre}
                   </p>
                   <p className="mt-0.5 text-sm font-extrabold tabular-nums text-primary">
-                    {formatoMoneda(e.precio)}
+                    {formatoMoneda(e.precio, e.moneda)}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
@@ -147,7 +151,7 @@ export function ExtrasProductoModal({
         <div className="shrink-0 space-y-3 border-t border-line bg-surface p-4 short:space-y-2 short:p-3">
           <div className="flex items-end justify-between">
             <span className="text-sm font-semibold text-muted">Total de extras</span>
-            <strong className="text-xl font-extrabold tabular-nums">{formatoMoneda(total)}</strong>
+            <strong className="text-xl font-extrabold tabular-nums">{formatoMoneda(total, disponibles[0]?.moneda)}</strong>
           </div>
           <div className="grid grid-cols-2 gap-2">
             <button

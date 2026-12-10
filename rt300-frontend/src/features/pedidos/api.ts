@@ -105,17 +105,20 @@ export const listarSecciones = async () => {
   return esquemaSecciones.parse(data).secciones
 }
 
-export const listarPlatos = async (seccion: number, subseccion: number) => {
-  const { data } = await http.get(`/menu/secciones/${seccion}/${subseccion}/platos`)
+export type CuentaPrecio = { folio: number; cuenta: number }
+
+export const listarPlatos = async (seccion: number, subseccion: number, cuentaPrecio?: CuentaPrecio) => {
+  const { data } = await http.get(`/menu/secciones/${seccion}/${subseccion}/platos`, { params: cuentaPrecio })
   return esquemaPlatos.parse(data).platos
 }
 
 export interface ItemEnvio {
   cart: string
   cant: number
+  precio_visto?: number
   glos?: string
   ccpd?: number
-  extras?: { cart: string; cant: number }[]
+  extras?: { cart: string; cant: number; precio_visto?: number }[]
 }
 
 export interface DatosEnvioComanda {
@@ -130,6 +133,7 @@ const esquemaEnvioComanda = z.object({
       z.object({
         cart: z.string().trim().min(1).max(30),
         cant: z.number().int().min(1).max(MAXIMO_CANTIDAD_PRODUCTO),
+        precio_visto: z.number().optional(),
         glos: z.string().trim().max(MAXIMO_NOTA_PRODUCTO).optional(),
         ccpd: z.number().int().min(0).optional(),
         extras: z
@@ -137,6 +141,7 @@ const esquemaEnvioComanda = z.object({
             z.object({
               cart: z.string().trim().min(1).max(30),
               cant: z.number().int().min(1).max(MAXIMO_CANTIDAD_PRODUCTO),
+              precio_visto: z.number().optional(),
             }),
           )
           .max(MAXIMO_EXTRAS_PRODUCTO)
@@ -147,10 +152,59 @@ const esquemaEnvioComanda = z.object({
     .max(MAXIMO_PRODUCTOS_COMANDA),
 })
 
+// El SOAP puede esperar 30 s por el WSDL y otros 30 s por la operación.
+const TIEMPO_ENVIO_COMANDA_MS = 75_000
+
+const registroIntentoComanda = (folio: number, cuenta: number) => `rt300-intento-comanda:${folio}:${cuenta}`
+
+export const hayIntentoComanda = (folio: number, cuenta: number) =>
+  sessionStorage.getItem(registroIntentoComanda(folio, cuenta)) !== null
+
+const esquemaEstadoIntento = z.discriminatedUnion('estado', [
+  z.object({ estado: z.literal('sin_registro') }),
+  z.object({ estado: z.literal('sin_confirmar') }),
+  z.object({ estado: z.literal('registrada'), resultado: esquemaComandaEnviada }),
+])
+
+export const consultarIntentoComanda = async (folio: number, cuenta: number) => {
+  const registro = registroIntentoComanda(folio, cuenta)
+  const clave = sessionStorage.getItem(registro)
+  if (!clave) return { estado: 'sin_registro' } as const
+  const { data } = await http.get(`/folios/${folio}/cuentas/${cuenta}/comandas/intento`, {
+    headers: { 'Idempotency-Key': clave },
+  })
+  const estado = esquemaEstadoIntento.parse(data)
+  if (estado.estado === 'registrada' && sessionStorage.getItem(registro) === clave) {
+    sessionStorage.removeItem(registro)
+  }
+  return estado
+}
+
 export const enviarComanda = async (folio: number, cuenta: number, datos: DatosEnvioComanda) => {
   const cuerpo = esquemaEnvioComanda.parse(datos)
-  const { data } = await http.post(`/folios/${folio}/cuentas/${cuenta}/comandas`, cuerpo)
-  return esquemaComandaEnviada.parse(data)
+  const registro = registroIntentoComanda(folio, cuenta)
+  let clave = sessionStorage.getItem(registro)
+  if (!clave) {
+    const bytes = crypto.getRandomValues(new Uint8Array(16))
+    clave = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+    sessionStorage.setItem(registro, clave)
+  }
+  const resultado = await http.post(`/folios/${folio}/cuentas/${cuenta}/comandas`, cuerpo, {
+    headers: { 'Idempotency-Key': clave },
+    timeout: TIEMPO_ENVIO_COMANDA_MS,
+  }).then(({ data }) => esquemaComandaEnviada.parse(data)).catch((error: unknown) => {
+    if (error instanceof ErrorApi && error.code === 'PRECIO_CAMBIO') sessionStorage.removeItem(registro)
+    if (error instanceof ErrorApi && error.status >= 400 && error.status < 500 &&
+        error.code !== 'COMANDA_PENDIENTE') throw error
+    throw new ErrorApi(
+      error instanceof ErrorApi ? error.status : 0,
+      'COMANDA_RESULTADO_INCIERTO',
+      'No pudimos confirmar si la comanda se registró. Revisa las comandas de la mesa antes de volver a registrar.',
+      error instanceof ErrorApi ? error.requestId : undefined,
+    )
+  })
+  sessionStorage.removeItem(registro)
+  return resultado
 }
 
 export interface DatosImprimir {
@@ -202,8 +256,8 @@ export const eliminarComandas = async (datos: DatosEliminarComandas) => {
   return esquemaAccionComanda.parse(data)
 }
 
-export const listarExtras = async (seccion: number, subseccion: number) => {
-  const { data } = await http.get(`/menu/secciones/${seccion}/${subseccion}/extras`)
+export const listarExtras = async (seccion: number, subseccion: number, cuentaPrecio?: CuentaPrecio) => {
+  const { data } = await http.get(`/menu/secciones/${seccion}/${subseccion}/extras`, { params: cuentaPrecio })
   return esquemaExtras.parse(data).extras
 }
 

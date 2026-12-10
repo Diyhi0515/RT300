@@ -11,7 +11,6 @@ from ...domain.uow import UnitOfWork
 from ...domain.usuario import Usuario
 from .almacen_imagenes import AlmacenImagenes, ImagenInvalida, nombre_para, nombre_versionado
 
-
 log = logging.getLogger(__name__)
 
 

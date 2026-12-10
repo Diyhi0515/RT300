@@ -3,10 +3,22 @@ from __future__ import annotations
 
 from flask import Flask, g
 from sqlalchemy import URL, Connection, Engine, create_engine
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 
 from ..config import Config
 
 _engine: Engine | None = None
+
+
+def es_fallo_de_conexion(error: DBAPIError | PoolTimeout) -> bool:
+    if isinstance(error, PoolTimeout) or error.connection_invalidated:
+        return True
+    # pyodbc coloca el SQLSTATE antes del mensaje del controlador.
+    estado = next(iter(getattr(error.orig, "args", ())), None)
+    return isinstance(estado, str) and len(estado) == 5 and (
+        estado.startswith("08") or estado in {"HYT00", "HYT01"}
+    )
 
 
 def _odbc(valor: str) -> str:

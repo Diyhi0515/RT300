@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { ChefHat, CirclePlus, House, Minus, NotebookPen, Plus, Trash2 } from 'lucide-react'
 import { formatoMoneda } from '@/features/salon/formato'
-import { totalExtras } from '../calculos'
+import { importeLineaComanda, totalExtras } from '../calculos'
 import type { ItemComanda, Plato } from '../types'
 
 export type TipoEdicion = 'nota' | 'extras' | 'centro'
@@ -146,11 +146,11 @@ export function ResumenComanda({
                           <Plus className="size-3.5" aria-hidden />
                         </button>
                         <span className="ml-1.5 text-xs text-muted tabular-nums lg:text-sm">
-                          × {formatoMoneda(plato.precio)}
+                          × {formatoMoneda(plato.precio, plato.moneda)}
                         </span>
                       </div>
                       <span className="text-sm font-extrabold tabular-nums text-primary lg:text-base">
-                        {formatoMoneda(cantidad * plato.precio + totalExtras(item))}
+                        {formatoMoneda(importeLineaComanda(cantidad, plato.precio) + totalExtras(item), plato.moneda)}
                       </span>
                     </div>
                     {(categoria || subcategoria) && (
@@ -236,7 +236,7 @@ export function ResumenComanda({
         <div className="flex items-end justify-between">
           <span className="text-sm font-semibold text-muted">Total</span>
           <strong className="text-2xl font-extrabold tabular-nums short:text-xl lg:text-3xl short:lg:text-xl">
-            {formatoMoneda(total)}
+            {formatoMoneda(total, items[0]?.plato.moneda)}
           </strong>
         </div>
         <div className="space-y-3 short:flex short:gap-2 short:space-y-0">

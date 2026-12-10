@@ -112,6 +112,7 @@ class AjusteInsumo(_Base):
 class ExtraIn(_Base):
     cart: str = Field(min_length=1, max_length=30)
     cant: int = Field(default=1, ge=1, le=99)
+    precio_visto: float | None = Field(default=None, allow_inf_nan=False)
 
 
 class ItemEnviarIn(_Base):
@@ -119,6 +120,7 @@ class ItemEnviarIn(_Base):
 
     cart: str = Field(min_length=1, max_length=30)
     cant: int = Field(ge=1, le=99)
+    precio_visto: float | None = Field(default=None, allow_inf_nan=False)
     glos: str = Field(default="", max_length=100)
     ccpd: int | None = Field(default=None, description="Centro de producción alterno; si no se envía, el del local")
     textos: list[TextoRef] = Field(default_factory=list, max_length=20)
