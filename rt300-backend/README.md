@@ -64,7 +64,7 @@ Prefijo `/api/v1`, JSON, `Authorization: Bearer <JWT>` salvo `/health`, `/auth/u
 | `salon` | `GET /salon/parametros` · `GET /salon/mesas` · `GET /salon/folios/{nfol}/detalle` · `GET /salon/areas/{caco}/mesas` · `GET /salon/mesas/{mesa}` · `POST /salon/mesas/{mesa}/ocupar` · `POST …/habilitar` · `PATCH /salon/folios/{nfol}` |
 | `clientes` | `GET /folios/{nfol}/cuentas` · `GET /clientes` · `PUT /folios/{nfol}/cuentas/{ncta}` |
 | `menu` | secciones, platos, extras, datos de plato/extra, insumos alternativos, textos, centros de producción, imagen (`GET` pública; `POST`, `PUT` y `POST …/imagen/eliminar` solo admin) |
-| `comandas` | `POST /folios/{nfol}/cuentas/{ncta}/comandas` (el servidor arma la comanda) · `POST /comandas` · `POST /comandas/{ntmp}/reintentar` · `GET /folios/{nfol}/comandas` · `POST /comandas/eliminar` · `POST /comandas/reimprimir` |
+| `comandas` | `POST /folios/{nfol}/cuentas/{ncta}/comandas` · `GET /folios/{nfol}/cuentas/{ncta}/comandas/intento` · `GET /folios/{nfol}/comandas` · `GET /comandas/motivos-eliminacion` · `POST /comandas/eliminar` · `POST /comandas/reimprimir` · `POST /comandas/{ntmp}/reintentar` (deshabilitada, responde `409 REINTENTO_NO_SEGURO` a una solicitud válida). Ver [contrato de comandas](../docs/01-backend-flask.md#comandas). |
 | `cuentas` | `GET …/estado` · `POST …/imprimir` |
 
 Formato de error uniforme: `{ "error": { "code": "MESA_OCUPADA", "message": "…", "request_id": "…" } }`. El `request_id` también va en el

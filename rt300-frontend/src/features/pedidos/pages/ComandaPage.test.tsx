@@ -1,13 +1,15 @@
-import { screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HttpResponse, http as rutaHttp } from 'msw'
+import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
+import { formatoMoneda } from '@/features/salon/formato'
 import detalle from '@/test/fixtures/detalle-folio.json'
 import mesas from '@/test/fixtures/mesas.json'
 import platos from '@/test/fixtures/platos.json'
 import secciones from '@/test/fixtures/secciones.json'
 import { useAvisos } from '@/shared/avisos/almacen'
-import { renderConProveedores } from '@/test/render'
 import { servidor } from '@/test/servidor'
 import { nombreLegible } from '../nombreLegible'
 import { ComandaPage } from './ComandaPage'
@@ -21,21 +23,40 @@ const nombreCategoria = new RegExp(
 const plato = platos.platos[0]
 const cuenta = detalle.cuentas[0].ncta
 
-const abrirPagina = () => {
+const abrirPagina = (precioDeCuenta?: number, subseccion = plato.cssm) => {
   servidor.use(
     rutaHttp.get('*/api/v1/salon/mesas', () => HttpResponse.json(mesas)),
     rutaHttp.get('*/api/v1/salon/folios/:folio/detalle', () => HttpResponse.json(detalle)),
     rutaHttp.get('*/api/v1/menu/secciones', () => HttpResponse.json(secciones)),
-    rutaHttp.get('*/api/v1/menu/secciones/:s/:ss/platos', () => HttpResponse.json(platos)),
+    rutaHttp.get('*/api/v1/menu/secciones/:s/:ss/platos', ({ request }) => {
+      if (precioDeCuenta === undefined) {
+        return HttpResponse.json({ platos: [{ ...plato, cssm: subseccion }, ...platos.platos.slice(1)] })
+      }
+      const { searchParams } = new URL(request.url)
+      if (searchParams.get('folio') !== String(ocupada.folio) ||
+          searchParams.get('cuenta') !== String(cuenta)) {
+        return HttpResponse.json(platos)
+      }
+      return HttpResponse.json({ platos: [{ ...plato, pvta: precioDeCuenta }] })
+    }),
   )
-  return renderConProveedores(<ComandaPage />, {
-    ruta: `/pedidos/comanda/${ocupada.mesa}/${cuenta}`,
-    patron: '/pedidos/comanda/:codigo/:cuenta',
-  })
+  const router = createMemoryRouter([
+    { path: '/pedidos', element: <h1>Pedidos de la mesa</h1> },
+    { path: '/pedidos/comanda/:codigo/:cuenta', element: <ComandaPage /> },
+  ], { initialEntries: ['/pedidos', `/pedidos/comanda/${ocupada.mesa}/${cuenta}`] })
+  const cliente = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  return {
+    ...render(
+      <QueryClientProvider client={cliente}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    ),
+    router,
+  }
 }
 
 const entrarALaCategoria = async (usuario: ReturnType<typeof userEvent.setup>) => {
-  await usuario.click(await screen.findByRole('button', { name: nombreCategoria }))
+  await usuario.click(await screen.findByRole('button', { name: nombreCategoria }, { timeout: 5000 }))
 }
 
 afterEach(() => sessionStorage.clear())
@@ -44,6 +65,103 @@ const hayBorrador = () =>
   Object.keys(sessionStorage).some((k) => k.startsWith('rt300:borrador-comanda:'))
 
 describe('ComandaPage', () => {
+  it('Atrás pide confirmar, conserva el borrador al cancelar y lo descarta al salir', async () => {
+    const usuario = userEvent.setup()
+    const { router } = abrirPagina()
+    await entrarALaCategoria(usuario)
+    await usuario.click(await screen.findByRole('button', { name: `Agregar ${plato.descripcion}` }))
+    await waitFor(() => expect(hayBorrador()).toBe(true))
+
+    await act(() => router.navigate(-1))
+    expect(await screen.findByRole('dialog', { name: '¿Salir sin registrar?' })).toBeInTheDocument()
+    await usuario.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(router.state.location.pathname).toContain('/pedidos/comanda/')
+    expect(hayBorrador()).toBe(true)
+
+    await act(() => router.navigate(-1))
+    await usuario.click(await screen.findByRole('button', { name: 'Salir' }))
+    expect(await screen.findByRole('heading', { name: 'Pedidos de la mesa' })).toBeInTheDocument()
+    expect(hayBorrador()).toBe(false)
+  }, 15_000)
+
+  it('Atrás vuelve directamente si no se agregaron productos', async () => {
+    const { router } = abrirPagina()
+    await screen.findByRole('heading', { name: 'Nueva comanda' })
+    await act(() => router.navigate(-1))
+    expect(await screen.findByRole('heading', { name: 'Pedidos de la mesa' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: '¿Salir sin registrar?' })).toBeNull()
+  })
+
+  it.each([28, 0])('muestra y registra el precio de cuenta %s en lugar del precio base', async (precioDeCuenta) => {
+    let enviado: unknown
+    servidor.use(
+      rutaHttp.post('*/api/v1/folios/:folio/cuentas/:cuenta/comandas', async ({ request }) => {
+        enviado = await request.json()
+        return HttpResponse.json({ ntmp: 1, comanda: '1' })
+      }),
+    )
+    const usuario = userEvent.setup()
+    abrirPagina(precioDeCuenta)
+    await entrarALaCategoria(usuario)
+    const agregar = await screen.findByRole('button', { name: `Agregar ${plato.descripcion}` })
+    const monto = (valor: number) => formatoMoneda(valor).replace(/\s/g, ' ')
+    expect(screen.getAllByText(monto(precioDeCuenta)).length).toBeGreaterThan(0)
+    expect(screen.queryByText(monto(plato.pvta))).toBeNull()
+    await usuario.click(agregar)
+    await usuario.click(screen.getByRole('button', { name: `Agregar ${plato.descripcion}` }))
+    await usuario.click(screen.getAllByRole('button', { name: /^registrar$/i })[0])
+    expect(await screen.findByText((texto) =>
+      texto.includes(`por ${monto(2 * precioDeCuenta)} para la cuenta`),
+    )).toBeInTheDocument()
+    await usuario.click(screen.getByRole('button', { name: 'Sí, registrar' }))
+    await waitFor(() => expect(enviado).toEqual({
+      glos: '', items: [{ cart: plato.cart, cant: 2, precio_visto: precioDeCuenta }],
+    }))
+  }, 15_000)
+
+  it('verifica el intento desde la pantalla y bloquea Registrar mientras siga pendiente', async () => {
+    let envios = 0
+    let consultas = 0
+    let clave: string | null = null
+    servidor.use(
+      rutaHttp.post('*/api/v1/folios/:folio/cuentas/:cuenta/comandas', ({ request }) => {
+        envios += 1
+        clave = request.headers.get('Idempotency-Key')
+        return HttpResponse.json({ error: { code: 'GATEWAY_UNAVAILABLE' } }, { status: 502 })
+      }),
+      rutaHttp.get('*/api/v1/folios/:folio/cuentas/:cuenta/comandas/intento', ({ request }) => {
+        expect(request.headers.get('Idempotency-Key')).toBe(clave)
+        consultas += 1
+        return HttpResponse.json(consultas === 1
+          ? { estado: 'sin_confirmar' }
+          : { estado: 'registrada', resultado: { ntmp: 42, comanda: '73' } })
+      }),
+    )
+    const usuario = userEvent.setup()
+    abrirPagina()
+    await entrarALaCategoria(usuario)
+    await usuario.click(await screen.findByRole('button', { name: `Agregar ${plato.descripcion}` }))
+    await usuario.click(screen.getAllByRole('button', { name: /^registrar$/i })[0])
+    await usuario.click(await screen.findByRole('button', { name: 'Sí, registrar' }))
+
+    const verificar = await screen.findByRole('button', { name: 'Verificar registro' })
+    expect(clave).toMatch(/^[0-9a-f]{32}$/)
+    await usuario.click(verificar)
+    await waitFor(() => expect(useAvisos.getState().notice?.message).toMatch(/aún no confirmó/))
+    expect(consultas).toBe(1)
+    const registrar = screen.getAllByRole('button', { name: /^registrar$/i })
+    registrar.forEach((boton) => expect(boton).toBeDisabled())
+    await usuario.click(registrar[0])
+    expect(envios).toBe(1)
+
+    await usuario.click(verificar)
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Verificar registro' })).toBeNull())
+    expect(useAvisos.getState().notice?.message).toMatch(/Registro confirmado.*73/)
+    expect(consultas).toBe(2)
+    expect(envios).toBe(1)
+    expect(sessionStorage.getItem(`rt300-intento-comanda:${ocupada.folio}:${cuenta}`)).toBeNull()
+  }, 15_000)
+
   it('al abrir muestra primero las categorías y no los productos', async () => {
     abrirPagina()
 
@@ -87,7 +205,7 @@ describe('ComandaPage', () => {
 
     await waitFor(() => expect(cuerpo).not.toBeNull())
     expect(ruta).toBe(`/api/v1/folios/${ocupada.folio}/cuentas/${cuenta}/comandas`)
-    expect(cuerpo).toEqual({ glos: '', items: [{ cart: plato.cart, cant: 2 }] })
+    expect(cuerpo).toEqual({ glos: '', items: [{ cart: plato.cart, cant: 2, precio_visto: plato.pvta }] })
   })
 
   it('guarda lo elegido en un borrador, lo recupera al recargar, lo descarta al salir y lo borra al registrar', async () => {
@@ -141,8 +259,9 @@ describe('ComandaPage', () => {
     expect(hayBorrador()).toBe(false)
   })
 
-  it('envía la nota, el centro de producción y los extras elegidos para un producto', async () => {
+  it.each([1, 0])('envía la nota, el centro y los extras de un producto con subsección %s', async (subseccion) => {
     let cuerpo: { items: unknown[] } | null = null
+    const subseccionesConsultadas: string[] = []
     servidor.use(
       rutaHttp.post('*/api/v1/folios/:folio/cuentas/:cuenta/comandas', async ({ request }) => {
         cuerpo = (await request.json()) as { items: unknown[] }
@@ -151,14 +270,15 @@ describe('ComandaPage', () => {
       rutaHttp.get('*/api/v1/menu/platos/:cart/centros-produccion', () =>
         HttpResponse.json({ centros: [{ ccpd: 2, nombre: '2 - BARRA', seleccionado: false }] }),
       ),
-      rutaHttp.get('*/api/v1/menu/secciones/:s/:ss/extras', () =>
-        HttpResponse.json({
+      rutaHttp.get('*/api/v1/menu/secciones/:s/:ss/extras', ({ params }) => {
+        subseccionesConsultadas.push(String(params.ss))
+        return HttpResponse.json({
           extras: [{ cart: 'E1', impt: 5, descripcion: 'EXTRA QUESO', moneda: 'Bs.' }],
-        }),
-      ),
+        })
+      }),
     )
     const usuario = userEvent.setup()
-    abrirPagina()
+    abrirPagina(undefined, subseccion)
     await entrarALaCategoria(usuario)
     await usuario.click(await screen.findByRole('button', { name: `Agregar ${plato.descripcion}` }))
 
@@ -182,16 +302,18 @@ describe('ComandaPage', () => {
     await usuario.click(await screen.findByRole('button', { name: 'Sí, registrar' }))
 
     await waitFor(() => expect(cuerpo).not.toBeNull())
+    expect(subseccionesConsultadas).toEqual([String(subseccion)])
     expect(cuerpo!.items).toEqual([
       {
         cart: plato.cart,
         cant: 1,
+        precio_visto: plato.pvta,
         glos: 'SIN SAL',
         ccpd: 2,
-        extras: [{ cart: 'E1', cant: 2 }],
+        extras: [{ cart: 'E1', cant: 2, precio_visto: 5 }],
       },
     ])
-  })
+  }, 15_000)
 
   it('la vista previa del pedido muestra el formato de 40 columnas sin registrar nada', async () => {
     let enviado = false

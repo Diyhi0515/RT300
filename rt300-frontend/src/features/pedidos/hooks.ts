@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ErrorApi } from '@/lib/http'
 import {
   actualizarCuenta,
   eliminarImagenPlato,
@@ -26,6 +27,7 @@ import {
   type DatosActualizarCuenta,
   type DatosEliminarComandas,
   type DatosEnvioComanda,
+  type CuentaPrecio,
   type DatosImprimir,
   type DatosModificar,
   type DatosOcupar,
@@ -134,16 +136,16 @@ const aPlato = (p: {
   nombre: p.descripcion?.trim() || p.cart.trim(),
   precio: p.pvta,
   moneda: p.moneda,
-  subseccion: p.cssm ?? undefined,
+  subseccion: p.cssm ?? 0,
   imagen: p.imagen?.trim() || undefined,
 })
 
-export const usePlatos = (seccion: number | null, subseccion: number) =>
+export const usePlatos = (seccion: number | null, subseccion: number, cuentaPrecio?: CuentaPrecio) =>
   useQuery({
-    queryKey: claves.platos(seccion ?? 0, subseccion),
-    queryFn: () => listarPlatos(seccion as number, subseccion),
+    queryKey: [...claves.platos(seccion ?? 0, subseccion), cuentaPrecio],
+    queryFn: () => listarPlatos(seccion as number, subseccion, cuentaPrecio),
     enabled: seccion !== null,
-    staleTime: 5 * 60_000,
+    staleTime: cuentaPrecio ? 0 : 5 * 60_000,
     select: (platos) => platos.map(aPlato),
   })
 
@@ -156,7 +158,7 @@ export const useClientes = (filtro: FiltroClientes | null) =>
     select: (clientes) => clientes.map(mapearCliente),
   })
 
-const useRefrescar = () => {
+export const useRefrescar = () => {
   const cliente = useQueryClient()
   return (folio?: number) => {
     void cliente.invalidateQueries({ queryKey: claves.mesas })
@@ -222,6 +224,7 @@ export const useCompactarCuentas = () => {
 
 export const useEnviarComanda = () => {
   const refrescar = useRefrescar()
+  const cliente = useQueryClient()
   return useMutation({
     mutationFn: ({
       folio,
@@ -230,6 +233,11 @@ export const useEnviarComanda = () => {
     }: DatosEnvioComanda & { folio: number; cuenta: number }) =>
       enviarComanda(folio, cuenta, datos),
     onSuccess: (_datos, { folio }) => refrescar(folio),
+    onError: (error) => {
+      if (error instanceof ErrorApi && error.code === 'PRECIO_CAMBIO') {
+        void cliente.invalidateQueries({ queryKey: ['menu'] })
+      }
+    },
   })
 }
 
@@ -273,12 +281,12 @@ export const useEliminarComandas = () => {
   })
 }
 
-export const useExtrasPlato = (seccion: number | undefined, subseccion: number | undefined) =>
+export const useExtrasPlato = (seccion: number | undefined, subseccion: number | undefined, cuentaPrecio?: CuentaPrecio) =>
   useQuery({
-    queryKey: claves.extras(seccion ?? 0, subseccion ?? 0),
-    queryFn: () => listarExtras(seccion as number, subseccion as number),
-    enabled: !!seccion && !!subseccion,
-    staleTime: 10 * 60_000,
+    queryKey: [...claves.extras(seccion ?? 0, subseccion ?? 0), cuentaPrecio],
+    queryFn: () => listarExtras(seccion as number, subseccion as number, cuentaPrecio),
+    enabled: !!seccion && subseccion !== undefined,
+    staleTime: cuentaPrecio ? 0 : 10 * 60_000,
     select: mapearExtras,
   })
 

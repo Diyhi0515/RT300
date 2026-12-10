@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from functools import cache
 
 from ...core.errors import DomainError, NotFound
 from ...core.text import clean, to_int
@@ -31,16 +32,29 @@ class MenuService:
     def platos(self, u: Usuario, csme: int, cssm: int) -> list[dict]:
         return self._repo.platos(u.cloc, csme, cssm)
 
+    def platos_de_cuenta(self, u: Usuario, csme: int, cssm: int, tent: int, entg: int, lpre: int) -> list[dict]:
+        filas = self._repo.platos(u.cloc, csme, cssm, precio_cuenta=(tent, entg, lpre))
+        conversion = cache(self._conversion)
+        return [{**fila, "pvta": conversion(int(fila["moneda_origen"] or 0), u.cmon)(float(fila["pvta"])),
+                 "moneda": "USD" if u.cmon == MONEDA_USD else "Bs."} for fila in filas]
+
     def extras(self, csme: int, cssm: int) -> list[dict]:
         return self._repo.extras(csme, cssm)
 
+    def extras_de_cuenta(self, u: Usuario, csme: int, cssm: int) -> list[dict]:
+        conversion = cache(self._conversion)
+        return [{**fila, "impt": conversion(int(fila["cmon"] or 0), u.cmon)(float(fila["impt"] or 0)),
+                 "cmon": u.cmon, "moneda": "USD" if u.cmon == MONEDA_USD else "Bs."}
+                for fila in self.extras(csme, cssm)]
+
     # ───────────── Datos de un plato / extra ─────────────
     def datos_plato(self, u: Usuario, cart: str, entg: int, tent: int, lpre: int, cpxc: str) -> dict:
+        alb = self._alb(cart)
         precio = self._repo.precio(cart, tent, entg)
         if precio is None:
-            raise NotFound(f"No existen precios de venta para el Articulo: {cart}", "SIN_PRECIO")
+            raise NotFound(f"El producto {cart} no tiene un precio de venta configurado.", "SIN_PRECIO")
         pvta = self._convertir(precio.lista[lpre if lpre in LISTAS_PRECIO else 0], precio.moneda, u.cmon)
-        return self._ficha(u, self._alb(cart), pvta, cpxc)
+        return self._ficha(u, alb, pvta, cpxc)
 
     def datos_extra(self, u: Usuario, cart: str, pvta: float, cmop: int, cpxc: str) -> dict:
         return self._ficha(u, self._alb(cart), self._convertir(pvta, cmop, u.cmon), cpxc)
@@ -80,21 +94,25 @@ class MenuService:
     def _alb(self, cart: str) -> PlatoAlb:
         alb = self._repo.alb(cart)
         if alb is None:
-            raise NotFound(f"El articulo: {cart} no existe en alimentos y bebidas.", "PLATO_NO_EXISTE")
+            raise NotFound(f"El producto {cart} no existe en el catálogo de alimentos y bebidas.", "PLATO_NO_EXISTE")
         return alb
 
     def _convertir(self, pvta: float, moneda_origen: int, cmon: int) -> float:
+        return self._conversion(moneda_origen, cmon)(pvta)
+
+    def _conversion(self, moneda_origen: int, cmon: int):
         if moneda_origen == MONEDA_BS and cmon == MONEDA_USD:
             tcof = self._repo.tipo_cambio_oficial()
             if tcof is None:
                 raise DomainError("No ha definido parametros iniciales.", "SIN_PARAMETROS")
-            return pvta / tcof if tcof else pvta
+            if tcof:
+                return lambda precio: precio / tcof
         if moneda_origen == MONEDA_USD and cmon == MONEDA_BS:
             tcve = self._repo.tipo_cambio_venta()
             if tcve is None:
                 raise DomainError("No ha definido parametros de control en ventas.", "SIN_VTCTL")
-            return pvta * tcve
-        return pvta
+            return lambda precio: precio * tcve
+        return lambda precio: precio
 
     def _ficha(self, u: Usuario, alb: PlatoAlb, pvta: float, cpxc: str) -> dict:
         return {

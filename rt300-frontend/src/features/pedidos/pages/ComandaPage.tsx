@@ -1,12 +1,13 @@
 import { MarcoPanel } from '@/shared/ui/MarcoPanel'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ChevronUp, ClipboardList, Hash, Send, Store } from 'lucide-react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useBlocker, useNavigate, useParams } from 'react-router-dom'
 import { useSesion } from '@/features/auth'
 import { formatoMoneda } from '@/features/salon/formato'
 import { vibrar } from '@/lib/vibrar'
 import { notificar } from '@/shared/avisos/almacen'
 import { HojaInferior } from '@/shared/ui/HojaInferior'
+import { consultarIntentoComanda, hayIntentoComanda } from '../api'
 import { borrarBorrador, guardarBorrador, leerBorrador } from '../borradorComanda'
 import { cantidadItems, textoVistaPrevia, totalItems } from '../calculos'
 import { MAXIMO_CANTIDAD_PRODUCTO, MAXIMO_PRODUCTOS_COMANDA } from '../limites'
@@ -18,7 +19,7 @@ import { NotaProductoModal } from '../components/NotaProductoModal'
 import { ProductosComanda } from '../components/ProductosComanda'
 import { ResumenComanda, type TipoEdicion } from '../components/ResumenComanda'
 import { VistaPreviaPedido } from '../components/VistaPreviaPedido'
-import { useEnviarComanda, useMesaDetalle, useModoImpresion, useSecciones } from '../hooks'
+import { useEnviarComanda, useMesaDetalle, useModoImpresion, useRefrescar, useSecciones } from '../hooks'
 import { usePedidos } from '../store'
 import type { ItemComanda, MesaDetalle, Plato, SeccionMenu } from '../types'
 import { CargadorDiferido } from '@/shared/ui/Cargador'
@@ -51,6 +52,9 @@ function Contenido({ mesa, numero }: ContenidoProps) {
   const { abrirCuenta, mostrarMesa } = usePedidos.getState()
   const secciones = useSecciones()
   const envio = useEnviarComanda()
+  const refrescar = useRefrescar()
+  const [requiereVerificar, setRequiereVerificar] = useState(() => hayIntentoComanda(mesa.folio, numero))
+  const [verificando, setVerificando] = useState(false)
   const modoServicio = useModoImpresion()
   const [seccionElegida, setSeccionElegida] = useState<SeccionMenu | null>(null)
   const [subseccion, setSubseccion] = useState(0)
@@ -82,8 +86,12 @@ function Contenido({ mesa, numero }: ContenidoProps) {
   useEffect(() => () => borrarBorrador(mesa.folio, numero), [mesa.folio, numero])
 
   const items = Object.values(elegidos).sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
+  const salidaHistorial = useBlocker(({ historyAction, currentLocation, nextLocation }) =>
+    historyAction === 'POP' && items.length > 0 && currentLocation.pathname !== nextLocation.pathname,
+  )
   const itemEditado = edicion ? elegidos[edicion.id] : undefined
   const total = totalItems(items)
+  const moneda = items[0]?.plato.moneda
   const cantidad = cantidadItems(items)
   const etiquetaCantidad = `${cantidad} ${cantidad === 1 ? 'producto' : 'productos'}`
 
@@ -177,7 +185,7 @@ function Contenido({ mesa, numero }: ContenidoProps) {
   }
 
   const enviar = async () => {
-    if (!items.length || registrando.current || envio.isPending) return
+    if (!items.length || registrando.current || envio.isPending || requiereVerificar) return
     registrando.current = true
     try {
       await envio.mutateAsync({
@@ -187,14 +195,16 @@ function Contenido({ mesa, numero }: ContenidoProps) {
         items: items.map((i) => ({
           cart: i.plato.id,
           cant: i.cantidad,
+          precio_visto: i.plato.precio,
           ...(i.nota ? { glos: i.nota } : {}),
           ...(i.centro ? { ccpd: i.centro.codigo } : {}),
           ...(i.extras?.length
-            ? { extras: i.extras.map((e) => ({ cart: e.codigo, cant: e.cantidad })) }
+            ? { extras: i.extras.map((e) => ({ cart: e.codigo, cant: e.cantidad, precio_visto: e.precio })) }
             : {}),
         })),
       })
     } catch {
+      setRequiereVerificar(hayIntentoComanda(mesa.folio, numero))
       registrando.current = false
       return
     }
@@ -202,17 +212,42 @@ function Contenido({ mesa, numero }: ContenidoProps) {
     vibrar('exito')
     if (modoServicio.data === 'simulada') {
       notificar.advertencia(
-        `${etiquetaCantidad} por ${formatoMoneda(total)}. El servidor está en modo de prueba: la comanda quedó registrada, pero no llega a cocina ni aparece en el consumo de la cuenta.`,
+        `${etiquetaCantidad} por ${formatoMoneda(total, moneda)}. El servidor está en modo de prueba: la comanda quedó registrada, pero no llega a cocina ni aparece en el consumo de la cuenta.`,
         'Comanda registrada (modo de prueba)',
       )
     } else {
-      notificar.exito(`${etiquetaCantidad} por ${formatoMoneda(total)}.`, 'Comanda registrada')
+      notificar.exito(`${etiquetaCantidad} por ${formatoMoneda(total, moneda)}.`, 'Comanda registrada')
     }
     volverALaMesa()
   }
 
+  const verificarEnvio = async () => {
+    if (registrando.current) return
+    registrando.current = true
+    setVerificando(true)
+    try {
+      const estado = await consultarIntentoComanda(mesa.folio, numero)
+      if (estado.estado === 'registrada') {
+        borrarBorrador(mesa.folio, numero)
+        refrescar(mesa.folio)
+        notificar.exito(`Registro confirmado. Referencia: ${estado.resultado.comanda ?? estado.resultado.ntmp}.`)
+        volverALaMesa()
+      } else if (estado.estado === 'sin_registro') {
+        setRequiereVerificar(false)
+        notificar.informacion('El servidor no tiene registro de este intento. Puedes pulsar Registrar para continuar con el mismo intento.')
+      } else {
+        notificar.advertencia('El servicio aún no confirmó este intento. Revisa las comandas de la mesa antes de tomar otro pedido para esta cuenta.')
+      }
+    } catch {
+      notificar.error('No se pudo consultar el estado. Vuelve a pulsar Verificar registro.')
+    } finally {
+      setVerificando(false)
+      registrando.current = false
+    }
+  }
+
   const pedirEnvio = () => {
-    if (!items.length || registrando.current) return
+    if (!items.length || registrando.current || requiereVerificar) return
     setResumenAbierto(false)
     setConfirmandoEnvio(true)
   }
@@ -241,7 +276,7 @@ function Contenido({ mesa, numero }: ContenidoProps) {
         items={items}
         total={total}
         enviando={envio.isPending}
-        deshabilitado={!items.length}
+        deshabilitado={!items.length || requiereVerificar}
         alEnviar={pedirEnvio}
         alVistaPrevia={() => setVistaPrevia(true)}
         alCambiarCantidad={alCambiarCantidad}
@@ -271,13 +306,13 @@ function Contenido({ mesa, numero }: ContenidoProps) {
               <span className="min-w-0">
                 <span className="block text-[11px] text-muted">{etiquetaCantidad}</span>
                 <strong className="block text-lg font-extrabold leading-tight tabular-nums">
-                  {formatoMoneda(total)}
+                  {formatoMoneda(total, moneda)}
                 </strong>
               </span>
             </button>
             <button
               type="button"
-              disabled={envio.isPending}
+              disabled={envio.isPending || requiereVerificar}
               onClick={pedirEnvio}
               className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-club-pc to-club-tertiary px-5 font-bold text-white shadow-[0_10px_24px_rgba(43,83,184,.35)] transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 short:h-10"
             >
@@ -328,6 +363,15 @@ function Contenido({ mesa, numero }: ContenidoProps) {
           </div>
         </header>
 
+        {requiereVerificar && (
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface p-3">
+            <p className="text-sm">Hay un intento de registro pendiente de verificar para esta cuenta.</p>
+            <button type="button" disabled={verificando} onClick={() => void verificarEnvio()}
+              className="rounded-lg bg-primary px-3 py-2 text-sm font-bold text-white disabled:opacity-50">
+              {verificando ? 'Verificando…' : 'Verificar registro'}
+            </button>
+          </div>
+        )}
         <div className="min-w-0 md:min-h-0 md:flex-1">
           {seccionElegida === null ? (
             <CategoriasComanda
@@ -337,6 +381,7 @@ function Contenido({ mesa, numero }: ContenidoProps) {
             />
           ) : (
             <ProductosComanda
+              cuentaPrecio={{ folio: mesa.folio, cuenta: numero }}
               seccion={seccionElegida}
               subseccion={subseccion}
               busqueda={busqueda}
@@ -366,7 +411,7 @@ function Contenido({ mesa, numero }: ContenidoProps) {
             items={items}
             total={total}
             enviando={envio.isPending}
-            deshabilitado={!items.length}
+            deshabilitado={!items.length || requiereVerificar}
             alEnviar={pedirEnvio}
             alVistaPrevia={() => setVistaPrevia(true)}
             alCambiarCantidad={alCambiarCantidad}
@@ -381,7 +426,7 @@ function Contenido({ mesa, numero }: ContenidoProps) {
       <ConfirmarAccion
         abierto={confirmandoEnvio}
         titulo="¿Registrar la comanda?"
-        mensaje={`${etiquetaCantidad} por ${formatoMoneda(total)} para la cuenta ${numero} de la mesa ${mesa.codigo}.`}
+        mensaje={`${etiquetaCantidad} por ${formatoMoneda(total, moneda)} para la cuenta ${numero} de la mesa ${mesa.codigo}.`}
         textoConfirmar="Sí, registrar"
         alConfirmar={() => {
           setConfirmandoEnvio(false)
@@ -433,6 +478,7 @@ function Contenido({ mesa, numero }: ContenidoProps) {
       )}
       {itemEditado && edicion?.tipo === 'extras' && (
         <ExtrasProductoModal
+          cuentaPrecio={{ folio: mesa.folio, cuenta: numero }}
           key={itemEditado.plato.id}
           producto={itemEditado.plato.nombre}
           seccion={itemEditado.seccion}
@@ -445,7 +491,7 @@ function Contenido({ mesa, numero }: ContenidoProps) {
         />
       )}
       <ConfirmarAccion
-        abierto={confirmandoSalida}
+        abierto={confirmandoSalida || salidaHistorial.state === 'blocked'}
         peligro
         titulo="¿Salir sin registrar?"
         mensaje={`Hay ${etiquetaCantidad} sin registrar. Si sales, se pierde la comanda.`}
@@ -453,9 +499,13 @@ function Contenido({ mesa, numero }: ContenidoProps) {
         alConfirmar={() => {
           setConfirmandoSalida(false)
           borrarBorrador(mesa.folio, numero)
-          volverALaMesa()
+          if (salidaHistorial.state === 'blocked') salidaHistorial.proceed()
+          else volverALaMesa()
         }}
-        alCancelar={() => setConfirmandoSalida(false)}
+        alCancelar={() => {
+          setConfirmandoSalida(false)
+          if (salidaHistorial.state === 'blocked') salidaHistorial.reset()
+        }}
       />
     </div>
   )

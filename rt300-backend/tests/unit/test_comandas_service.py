@@ -26,19 +26,22 @@ class RepoComandas:
     def detalle_vigente(self, n): return [{"ncom": 5, "item": 1}, {"ncom": 5, "item": 2}]
 
 
-def comanda():
+def comanda(precio=8):
     return GuardarComandaIn.model_validate({
         "nfol": 10, "ncta": 1, "glos": "x",
-        "rtcda": [{"cart": "A1", "desc": "AGUA", "cant": 2, "pvta": 8, "item": 1, "impt": 16, "cmon": 1}],
+        "rtcda": [{"cart": "A1", "desc": "AGUA", "cant": 2, "pvta": precio, "item": 1, "impt": 2 * precio, "cmon": 1}],
         "rttac": [{"rttacitem": 1, "rttaccart": "A1", "rttacpref": 1, "rttaccorr": 0, "rttactext": "SIN HIELO"}],
     })
 
 
-def test_guardar_inserta_rttmp_confirma_y_llama_al_gateway():
+@pytest.mark.parametrize("precio", [8, 0])
+def test_guardar_inserta_rttmp_confirma_y_llama_al_gateway(precio):
     repo, uow, gw = RepoComandas(), FakeUow(), GatewayProgramable()
-    r = GuardarComandaService(repo, uow, gw).guardar(GARZON, comanda())
+    r = GuardarComandaService(repo, uow, gw).guardar(GARZON, comanda(precio))
     assert r == {"ntmp": 9001, "comanda": 77}
     assert [t[1] for t in repo.tmp] == [1, 2, 3, 4, 5] and uow.commits == 1
+    fila = repo.tmp[0][2][0]
+    assert (fila[2], fila[3], fila[5]) == (2, precio, 2 * precio)
     assert gw.recibido[0].ntra == 9001 and gw.recibido[0].usrn == "GP1"
 
 

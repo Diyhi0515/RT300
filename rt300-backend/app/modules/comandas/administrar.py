@@ -37,7 +37,7 @@ class AdministrarComandasService:
         con_detalle = {int(d["ncom"]) for d in detalle}
         cabeceras = [c for c in self._repo.comandas_vigentes(nfol) if int(c["ncom"]) in con_detalle]
         if not cabeceras:
-            raise NotFound(f"NO EXISTE COMANDAS EN LA MESA: {mesa}", "SIN_COMANDAS")
+            return {"comandas": [], "detalle": [], "motivos": []}
         return {"comandas": cabeceras, "detalle": detalle, "motivos": self._repo.motivos_eliminacion()}
 
     def motivos(self) -> list[dict]:

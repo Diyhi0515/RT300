@@ -4,7 +4,10 @@ const moneda = new Intl.NumberFormat('es-BO', {
   minimumFractionDigits: 2,
 })
 
-export const formatoMoneda = (valor: number) => moneda.format(valor)
+const dolares = new Intl.NumberFormat('es-BO', { style: 'currency', currency: 'USD' })
+
+export const formatoMoneda = (valor: number, codigo?: string) =>
+  (codigo === 'USD' ? dolares : moneda).format(valor)
 
 export const formatoHora = (marca: number) =>
   new Date(marca).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })

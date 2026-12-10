@@ -53,7 +53,8 @@ class GuardarComandaService:
         try:
             r = invocar(self._gw.alta_comanda, req)
         except GatewayError as e:
-            e.message = f"{e.message} La transacción {ntmp} quedó registrada; puede reintentar."
+            e.message = (f"{e.message} El resultado de la transacción {ntmp} es desconocido. "
+                         "Verifica las comandas de la mesa antes de reintentar.")
             e.ntmp = ntmp  # type: ignore[attr-defined]
             raise
         if not r.ok:

@@ -12,11 +12,23 @@ export const estadoCuenta = (cuenta: Cuenta): EstadoCuenta => {
   return cuenta.lineas.length ? 'consumo' : 'vacia'
 }
 
+export const importeLineaComanda = (cantidad: number, precio: number) => {
+  const valor = cantidad * precio
+  // Solo los octavos impares son empates exactos de medio centavo en binario.
+  // Python round desempata hacia el centavo par, mientras toFixed redondea hacia fuera.
+  const octavos = Math.abs(valor) * 8
+  if (Number.isInteger(octavos) && octavos % 2 === 1) {
+    const centavos = Math.round(Math.abs(valor) * 100)
+    return Math.sign(valor) * (centavos - centavos % 2) / 100
+  }
+  return Number(valor.toFixed(2))
+}
+
 export const totalExtras = (item: ItemComanda) =>
-  (item.extras ?? []).reduce((suma, e) => suma + e.cantidad * e.precio, 0)
+  (item.extras ?? []).reduce((suma, e) => suma + importeLineaComanda(e.cantidad, e.precio), 0)
 
 export const totalItems = (items: ItemComanda[]) =>
-  items.reduce((suma, i) => suma + i.cantidad * i.plato.precio + totalExtras(i), 0)
+  items.reduce((suma, i) => suma + importeLineaComanda(i.cantidad, i.plato.precio) + totalExtras(i), 0)
 
 export const cantidadItems = (items: ItemComanda[]) =>
   items.reduce((suma, i) => suma + i.cantidad, 0)
@@ -127,7 +139,7 @@ const bloqueDeProducto = (nombre: string, cantidad: number, precio: number, sang
   ...partirEnLineas(nombre, COLUMNAS_PEDIDO - sangria.length).map((linea) => sangria + linea),
   alineada(
     `${sangria}  ${cantidad} x ${numeroTicket(precio)}`,
-    `= ${numeroTicket(cantidad * precio)}`,
+    `= ${numeroTicket(importeLineaComanda(cantidad, precio))}`,
   ),
 ]
 
@@ -155,6 +167,7 @@ export const textoVistaPrevia = ({ mesa, cuenta, cliente, items }: DatosVistaPre
     }
     if (item.nota) lineas.push(...partirEnLineas(`++ ${item.nota}`))
   }
-  lineas.push(raya, alineada('TOTAL', `= ${numeroTicket(totalItems(items))}`))
+  const etiquetaTotal = items[0]?.plato.moneda === 'USD' ? 'TOTAL USD' : 'TOTAL'
+  lineas.push(raya, alineada(etiquetaTotal, `= ${numeroTicket(totalItems(items))}`))
   return lineas.join('\n')
 }

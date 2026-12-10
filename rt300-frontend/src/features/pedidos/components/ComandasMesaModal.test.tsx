@@ -26,10 +26,7 @@ describe('ComandasMesaModal', () => {
   it('muestra un aviso cuando la mesa no tiene comandas', async () => {
     servidor.use(
       rutaHttp.get('*/api/v1/folios/:folio/comandas', () =>
-        HttpResponse.json(
-          { error: { code: 'SIN_COMANDAS', message: 'NO EXISTE COMANDAS EN LA MESA' } },
-          { status: 404 },
-        ),
+        HttpResponse.json({ comandas: [], detalle: [], motivos: [] }),
       ),
     )
     abrir()

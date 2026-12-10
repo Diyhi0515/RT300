@@ -6,7 +6,9 @@ from __future__ import annotations
 
 from flask import current_app
 
+from .core.acceso import exigir_local
 from .core.db import SqlUnitOfWork, get_db
+from .core.errors import NotFound
 from .domain.uow import UnitOfWork
 from .integrations.comandas.base import ComandasGateway
 from .modules.auth.repository import SqlAuthRepository
@@ -65,6 +67,14 @@ def clientes_service() -> ClientesService:
 
 def menu_service() -> MenuService:
     return MenuService(MenuRepoConCache(SqlMenuRepository(get_db()), current_app.extensions["cache_menu"]))
+
+
+def contexto_precio_cuenta(usuario, folio: int, cuenta: int):
+    repo = SqlComandasRepository(get_db())
+    exigir_local(usuario, repo.local_de_folio(folio))
+    if not repo.cuenta_abierta(folio, cuenta):
+        raise NotFound("La cuenta no está abierta.", "CUENTA_NO_ABIERTA")
+    return repo.contexto_precios(folio, cuenta, usuario.cloc)
 
 
 def imagenes_platos_service() -> ImagenesPlatosService:

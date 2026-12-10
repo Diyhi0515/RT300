@@ -224,7 +224,7 @@ El equipo de front subió las pantallas nuevas (`808abf5`: `/inicio`, `/pedidos`
 | Mesas enriquecidas | `GET /salon/areas/{caco}/mesas` y `/salon/parametros` devuelven `capacidad` (sillas), `posx`, `posy` y, si está ocupada, `comensales` del folio, `mozo`, `cven`, `apertura` (ISO), `cuentas` y `consumo`, en una sola consulta. **`comensales` pasó a significar los del folio; las sillas son `capacidad`** |
 | `GET /salon/mesas` | Todas las mesas del local del usuario en una llamada (el front cuenta ocupadas por área) |
 | `GET /salon/folios/{nfol}/detalle` | Cuentas del folio con cliente y líneas de consumo, en 2 consultas (sin una por cuenta) |
-| `POST /folios/{nfol}/cuentas/{ncta}/comandas` | **El servidor arma la comanda**: el cliente solo envía `{ cart, cant }`. Precio (con la lista de la cuenta), centro de producción e insumos salen de la base; `rttmp` queda con las mismas filas que generaba el navegador antiguo. Corrige que el servidor aceptaba el precio enviado por el cliente. `POST /comandas` sigue disponible como bajo nivel |
+| `POST /folios/{nfol}/cuentas/{ncta}/comandas` | **El servidor arma la comanda**: el cliente envía `{ cart, cant }`. Precio (con la lista de la cuenta), centro de producción e insumos salen de la base; `rttmp` queda con las mismas filas que generaba el navegador antiguo. En esta versión todavía existía `POST /comandas` de bajo nivel, eliminado posteriormente. |
 | Insumos | Cantidad total = producto + merma (así está en 1,06 millones de filas reales de `rtcia`; el JS antiguo tenía un error de concatenación de textos que daba otro resultado según los decimales) |
 | `GET /clientes` | La búsqueda por nombre ahora también devuelve `nruc` |
 | Ficha del plato | `/menu/platos/{cart}` devuelve `descripcion` |
@@ -378,7 +378,7 @@ No se portó `datos_modifica_insumo_rt300c`: está marcada «Eliminar» en el PH
 | Guardar comanda sin validar la cuenta | Exige que la cuenta esté abierta | Evita datos huérfanos |
 | Editar cuenta sin validar la mesa | Exige mesa ocupada y del mismo folio | Idem |
 | El servicio validaba la clave del supervisor | El backend la valida antes de escribir en `rttmp` | No dejar filas huérfanas |
-| Si el servicio fallaba tras el commit, `rttmp` quedaba huérfana | El error trae `ntmp` y existe `POST /comandas/{ntmp}/reintentar` | Reintento idempotente |
+| Si el servicio fallaba tras el commit, el resultado podía quedar incierto | Inicialmente se añadió `POST /comandas/{ntmp}/reintentar`. La ruta quedó deshabilitada posteriormente. | Consultar el [contrato vigente de verificación](01-backend-flask.md#comandas). |
 | Una consulta por fila (precios, insumos, cuentas, detalle) | JOIN / `OUTER APPLY` / `IN (…)` por lote; INSERT de `rttmp` en lote | Rendimiento |
 | SQL concatenado | Todo parametrizado | Inyección SQL |
 | `new data()` compartía el enlace ODBC y dejaba datos vacíos | Una conexión por petición, resultados materializados | Ver [01 §12](01-backend-flask.md) |
