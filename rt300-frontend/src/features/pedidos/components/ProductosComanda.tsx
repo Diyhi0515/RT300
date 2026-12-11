@@ -70,7 +70,7 @@ export function ProductosComanda({
       </div>
 
       <div className="sticky top-[calc(73px+var(--enc))] z-20 -mx-4 space-y-2 bg-bg px-4 pb-1 pt-1 md:static md:mx-0 md:shrink-0 md:bg-transparent md:px-0 short:top-[calc(57px+var(--enc))] short:space-y-1">
-        <div className="flex items-stretch gap-2">
+        <div className="flex flex-wrap items-stretch gap-2 md:max-lg:[&>label]:basis-full md:max-lg:[&>button]:flex-1 md:max-lg:[&>button]:justify-center">
           <label className="relative block min-w-0 flex-1">
             <span className="sr-only">Buscar en la categoría</span>
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted lg:left-4 lg:size-5" />
@@ -143,7 +143,7 @@ export function ProductosComanda({
                 actual ? el.scrollTop > 2 : el.scrollTop > 8 && sobrante > SOBRANTE_MINIMO,
               )
             }}
-            className="rounded-3xl bg-surface p-3 sm:p-3 grid min-w-0 grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] content-start md:grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] max-lg:apaisado:pb-20 lg:grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] md:h-full md:overflow-y-auto md:overscroll-contain gap-2.5 lg:gap-3 short:gap-2"
+            className="rounded-3xl bg-surface p-3 sm:p-3 grid min-w-0 grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] content-start md:grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] max-lg:apaisado:pb-20 lg:grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] lg:max-xl:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] md:h-full md:overflow-y-auto md:overscroll-contain gap-2.5 lg:gap-3 short:gap-2"
           >
             {platos.isPending && (
               <li className="col-span-full">

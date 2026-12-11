@@ -7,6 +7,16 @@ Documentos relacionados: [00 arquitectura](00-arquitectura-general.md) · [01 ba
 [03 puesta en marcha](03-puesta-en-marcha.md) · [04 pruebas locales](04-pruebas-locales.md) · [06 auditoría de comandas](06-auditoria-comandas.md) · [07 auditoría profunda](07-auditoria-profunda-comandas.md) · [08 auditoría final](08-auditoria-final-comandas.md) · [README del backend](../rt300-backend/README.md) ·
 [README del login (front)](../rt300-frontend/src/features/auth/README.md)
 
+## 2026-12-10 — Productos y categorías en tablets e iPads
+
+- **Productos:** entre 768 y 1023 px (iPad vertical) las tarjetas pasan a formato vertical (foto arriba, nombre, precio y botón abajo) en dos columnas; antes era una sola columna con mucho espacio vacío. De 1024 a 1279 px (iPad horizontal) hay dos columnas con tarjeta horizontal (`minmax(15rem, 1fr)`); desde 1280 px sigue igual.
+- **Buscador:** en tablet vertical ocupa todo el ancho y los botones Categorías y Subcategoría van debajo (antes el texto se cortaba).
+- **Categorías:** siguen en dos columnas legibles (tres partían palabras como «ENERGIZANTE S»); en tablet vertical las tarjetas son algo más bajas.
+- **Contador de cantidad:** en tablet vertical, al agregar un producto el contador (−, cantidad, +) ya no se sale de la tarjeta; si no cabe junto al precio, baja a su propia línea. Medido con 10 unidades a 390, 768, 834, 975×440, 1024 y 1180 px.
+- **Resumen de la comanda:** los botones Nota, Extras y Centro van en una sola fila de tres botones iguales junto al de eliminar (antes Centro bajaba a otra línea y quedaba desalineado). Corregido también un espacio faltante en la clase del botón de eliminar (`ResumenComanda.tsx`). Medido a 768, 834, 975×440, 1024, 1180 y 1366 px.
+- **Fotos en modo oscuro:** el recuadro de la foto del producto ya no lleva marco ni fondo blanco en modo oscuro (fondo translúcido y sin relleno); en modo claro queda igual. Si una foto trae el blanco incrustado en la propia imagen, ese blanco sigue viéndose.
+- Archivos: `TarjetaProducto.tsx`, `ProductosComanda.tsx` y `CategoriasComanda.tsx`. Medido a 768×1024, 834×1112, 1024×768 y 1180×820, sin desplazamiento de página.
+
 ## 2026-12-10 — Corrección de los hallazgos restantes y auditoría final
 
 - **Backend:** reimprimir exige la clave del autorizador (B-02); el autorizador debe ser otra persona (B-04) y se bloquea tras 5 claves incorrectas en 15 minutos (B-03, mitigación: el hash heredado sigue siendo débil); un rechazo del servicio borra las filas de `rttmp` de esa transacción (B-15).

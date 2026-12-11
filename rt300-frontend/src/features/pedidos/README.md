@@ -119,6 +119,10 @@ npm run build
 Las llamadas HTTP se simulan con msw (`src/test/servidor.ts`). Para renovar las fixtures con el backend encendido: `npm run fixtures`.
 Flujo manual completo: [`docs/04-pruebas-locales.md`](../../../../docs/04-pruebas-locales.md).
 
+## Productos en tablets
+
+Entre 768 y 1023 px las tarjetas de producto van en vertical y en dos columnas; de 1024 a 1279 px, dos columnas horizontales; el buscador ocupa todo el ancho en tablet vertical. Las reglas están en `TarjetaProducto.tsx` y `ProductosComanda.tsx` (variantes `md:max-lg` y `lg:max-xl`).
+
 ## Comandas de la mesa (eliminar y reimprimir)
 
 Botón "Comandas de la mesa" en el resumen de la mesa. Usa `GET /folios/{nfol}/comandas?mesa=`, `POST /comandas/reimprimir` y `POST /comandas/eliminar`. Se eligen productos, un motivo y un usuario autorizador; reimprimir y eliminar piden la clave del autorizador (campo de contraseña, no se guarda y se borra al cerrar o si falla); el autorizador debe ser otra persona. Sin comandas vigentes el backend responde `SIN_COMANDAS` y la pantalla lo muestra como lista vacía. El fixture `src/test/fixtures/comandas-mesa.json` es armado a mano con datos ficticios, no capturado.

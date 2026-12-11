@@ -25,7 +25,7 @@ const DURACION_RESALTE_MS = 1200
 const MARGEN_DESPLAZAMIENTO = 24
 
 const herramienta = (activa: boolean) =>
-  `inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-[11px] font-bold transition active:scale-95 lg:h-9 lg:text-xs ${
+  `inline-flex h-8 min-w-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-lg border px-1.5 text-[11px] font-bold transition active:scale-95 lg:h-9 lg:gap-1.5 lg:px-2.5 lg:text-xs ${
     activa
       ? 'border-primary bg-primary/10 text-primary'
       : 'border-club-pc/40 bg-club-pc/10 text-fg hover:border-club-pc/80'
@@ -186,15 +186,15 @@ export function ResumenComanda({
                         )}
                       </dl>
                     )}
-                    <div className="mt-2 flex items-start gap-1.5 short:mt-1.5">
-                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                    <div className="mt-2 flex items-center gap-1.5 short:mt-1.5">
+                      <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5">
                         <button
                           type="button"
                           aria-label={`Nota de ${plato.nombre}`}
                           onClick={() => alEditar(plato.id, 'nota')}
                           className={herramienta(!!nota)}
                         >
-                          <NotebookPen className="size-3.5" aria-hidden />
+                          <NotebookPen className="size-3.5 shrink-0" aria-hidden />
                           Nota
                         </button>
                         <button
@@ -203,7 +203,7 @@ export function ResumenComanda({
                           onClick={() => alEditar(plato.id, 'extras')}
                           className={herramienta(!!extras?.length)}
                         >
-                          <CirclePlus className="size-3.5" aria-hidden />
+                          <CirclePlus className="size-3.5 shrink-0" aria-hidden />
                           Extras
                         </button>
                         <button
@@ -212,7 +212,7 @@ export function ResumenComanda({
                           onClick={() => alEditar(plato.id, 'centro')}
                           className={herramienta(!!centro)}
                         >
-                          <House className="size-3.5" aria-hidden />
+                          <House className="size-3.5 shrink-0" aria-hidden />
                           Centro
                         </button>
                       </div>
@@ -220,7 +220,7 @@ export function ResumenComanda({
                         type="button"
                         aria-label={`Eliminar ${plato.nombre}`}
                         onClick={() => alEliminar(plato.id)}
-                        className="grid size-8 shrink-0cursor-pointer place-items-center rounded-lg border border-danger/40 text-danger transition hover:bg-danger/10 active:scale-90 lg:size-9"
+                        className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg border border-danger/40 text-danger transition hover:bg-danger/10 active:scale-90 lg:size-9"
                       >
                         <Trash2 className="size-3.5" aria-hidden />
                       </button>

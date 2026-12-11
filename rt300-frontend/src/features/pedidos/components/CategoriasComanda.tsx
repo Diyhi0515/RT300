@@ -54,7 +54,7 @@ export function CategoriasComanda({ secciones, cargando, alElegir }: CategoriasC
                   type="button"
                   onClick={() => alElegir(s)}
                   style={{ animationDelay: `${Math.min(i, 8) * 15}ms` }}
-                  className="group flex h-full min-h-[9.5rem] w-full animate-[chip-in_0.16s_ease-out_both] cursor-pointer flex-col gap-3 rounded-2xl border-2 border-club-pc/40 bg-club-pc/10 p-3.5 text-left shadow-[0_8px_22px_rgba(1,21,38,.05)] transition hover:-translate-y-0.5 hover:border-club-pc/80 hover:shadow-lg active:scale-95 lg:min-h-[11rem] lg:p-5 short:min-h-[6.5rem] short:gap-1.5 short:p-2.5 short:lg:min-h-[6.5rem] short:lg:p-2.5"
+                  className="group flex h-full min-h-[9.5rem] w-full animate-[chip-in_0.16s_ease-out_both] cursor-pointer flex-col gap-3 rounded-2xl border-2 border-club-pc/40 bg-club-pc/10 p-3.5 text-left shadow-[0_8px_22px_rgba(1,21,38,.05)] transition hover:-translate-y-0.5 hover:border-club-pc/80 hover:shadow-lg active:scale-95 md:max-lg:min-h-[8.5rem] lg:min-h-[11rem] lg:p-5 short:min-h-[6.5rem] short:gap-1.5 short:p-2.5 short:lg:min-h-[6.5rem] short:lg:p-2.5"
                 >
                   <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-club-pc to-club-tertiary text-white shadow-md shadow-club-pc/30 lg:size-14 short:size-9 short:lg:size-9">
                     <IconoSeccion nombre={s.nombre} className="size-5 lg:size-7 short:lg:size-5" />
