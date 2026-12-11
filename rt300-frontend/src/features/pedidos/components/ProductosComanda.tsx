@@ -55,7 +55,7 @@ export function ProductosComanda({
       className="md:flex md:h-full md:min-h-0 md:flex-col"
     >
       <div
-        className={`grid md:shrink-0 ${compacto ? 'md:-mb-3 md:grid-rows-[0fr] md:opacity-0 short:md:-mb-2' : 'grid-rows-[1fr]'}`}
+        className={`grid apaisado:hidden md:shrink-0 ${compacto ? 'md:-mb-3 md:grid-rows-[0fr] md:opacity-0 short:md:-mb-2' : 'grid-rows-[1fr]'}`}
       >
         <div className="min-h-0 overflow-hidden pb-3 pt-1 short:pb-2">
           <div className="flex items-center gap-2.5 lg:gap-3.5">

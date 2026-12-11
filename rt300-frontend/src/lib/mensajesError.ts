@@ -9,6 +9,12 @@ const porCodigo: Record<string, string> = {
   MESA_NO_COINCIDE: 'La mesa ya no coincide con el folio. Actualiza la pantalla.',
   SERVICIO_RECHAZO: 'El servicio de comandas rechazó la operación. Intenta nuevamente.',
   GATEWAY_UNAVAILABLE: 'El servicio de comandas no está disponible. Intenta nuevamente.',
+  COMANDA_PENDIENTE: 'El envío anterior sigue en curso o su resultado es desconocido. Verifica las comandas de la mesa.',
+  INTENTO_DISTINTO: 'El intento anterior corresponde a otra comanda. Verifica las comandas de la mesa.',
+  INTENTO_REGISTRADO: 'La comanda ya fue registrada. Verifica las comandas de la mesa.',
+  REINTENTO_NO_SEGURO: 'Verifica las comandas de la mesa antes de volver a registrar.',
+  BASE_DE_DATOS_NO_DISPONIBLE: 'No hay conexión con la base de datos. Intenta de nuevo en unos momentos.',
+  ALMACEN_LOCAL_NO_DISPONIBLE: 'El almacenamiento del servidor no está disponible. Avisa a sistemas.',
   NETWORK_ERROR: 'No hay conexión con el servidor. Revisa tu red.',
   TIMEOUT: 'El servidor tardó demasiado en responder. Intenta nuevamente.',
 }

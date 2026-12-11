@@ -21,8 +21,8 @@ TIPO_REIMPRIMIR = 91
 
 
 class AdministrarComandasService:
-    def __init__(self, repo: ComandasRepo, uow: UnitOfWork, gateway: GestionComandaGateway):
-        self._repo, self._uow, self._gw = repo, uow, gateway
+    def __init__(self, repo: ComandasRepo, uow: UnitOfWork, gateway: GestionComandaGateway, bloqueo=None):
+        self._repo, self._uow, self._gw, self._bloqueo = repo, uow, gateway, bloqueo
 
     # ───────────── Consulta ─────────────
     def listar(self, u: Usuario, nfol: int, mesa: str) -> dict:
@@ -46,7 +46,7 @@ class AdministrarComandasService:
     # ───────────── Acciones ─────────────
     def eliminar(self, u: Usuario, b: EliminarComandaIn) -> dict:
         exigir_local(u, self._repo.local_de_folio(b.nfol))
-        self._validar_autorizador(b.uaut, b.cont)
+        self._validar_autorizador(u, b.uaut, b.cont)
         self._validar_pedido(b.nfol, b.mesa, b.mtvo, b.items)
         ntmp = self._registrar(TIPO_ELIMINAR, b.items)
         r = invocar(self._gw.eliminar_comanda, EliminarComandaReq(ntra=ntmp, nfol=b.nfol, mesa=b.mesa, uaut=b.uaut,
@@ -56,7 +56,7 @@ class AdministrarComandasService:
 
     def reimprimir(self, u: Usuario, b: ReimprimirComandaIn) -> dict:
         exigir_local(u, self._repo.local_de_folio(b.nfol))
-        self._validar_autorizador(b.uaut, None)
+        self._validar_autorizador(u, b.uaut, b.cont)
         self._validar_pedido(b.nfol, b.mesa, b.mtvo, b.items)
         ntmp = self._registrar(TIPO_REIMPRIMIR, b.items)
         r = invocar(self._gw.reimprimir_comanda, ReimprimirComandaReq(ntra=ntmp, nfol=b.nfol, mesa=b.mesa, uaut=b.uaut,
@@ -65,12 +65,21 @@ class AdministrarComandasService:
         return self._resultado(r, ntmp, "reimprimir la comanda")
 
     # ───────────── Internos ─────────────
-    def _validar_autorizador(self, uaut: str, clave: str | None) -> None:
-        a = self._repo.autorizador(uaut.strip().upper())
+    def _validar_autorizador(self, u: Usuario, uaut: str, clave: str) -> None:
+        uaut = uaut.strip().upper()
+        if uaut == u.usuario.strip().upper():
+            raise Forbidden("El autorizador debe ser otra persona.", "AUTORIZADOR_IGUAL")
+        if self._bloqueo is not None:
+            self._bloqueo.exigir_libre(uaut)
+        a = self._repo.autorizador(uaut)
         if a is None or a.deshabilitado:
             raise Forbidden("Usuario autorizador no válido.", "AUTORIZADOR_INVALIDO")
-        if clave is not None and not verificar(clave, a.clave_guardada):
+        if not verificar(clave, a.clave_guardada):
+            if self._bloqueo is not None:
+                self._bloqueo.registrar_fallo(uaut)
             raise Forbidden("Clave del autorizador incorrecta.", "AUTORIZADOR_INVALIDO")
+        if self._bloqueo is not None:
+            self._bloqueo.limpiar(uaut)
 
     def _validar_pedido(self, nfol: int, mesa: str, mtvo: int, items: list[ItemComandaRef]) -> None:
         """El sistema antiguo dejaba elegir solo comandas vigentes de la mesa y un motivo de la tabla (el servicio de comandas

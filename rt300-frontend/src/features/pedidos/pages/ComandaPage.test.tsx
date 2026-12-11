@@ -162,6 +162,32 @@ describe('ComandaPage', () => {
     expect(sessionStorage.getItem(`rt300-intento-comanda:${ocupada.folio}:${cuenta}`)).toBeNull()
   }, 15_000)
 
+  it('descarta un intento pendiente tras confirmar y vuelve a permitir Registrar', async () => {
+    let descartes = 0
+    servidor.use(
+      rutaHttp.post('*/api/v1/folios/:folio/cuentas/:cuenta/comandas', () =>
+        HttpResponse.json({ error: { code: 'GATEWAY_UNAVAILABLE' } }, { status: 502 }),
+      ),
+      rutaHttp.post('*/api/v1/folios/:folio/cuentas/:cuenta/comandas/intento/descartar', () => {
+        descartes += 1
+        return HttpResponse.json({ estado: 'descartado' })
+      }),
+    )
+    const usuario = userEvent.setup()
+    abrirPagina()
+    await entrarALaCategoria(usuario)
+    await usuario.click(await screen.findByRole('button', { name: `Agregar ${plato.descripcion}` }))
+    await usuario.click(screen.getAllByRole('button', { name: /^registrar$/i })[0])
+    await usuario.click(await screen.findByRole('button', { name: 'Sí, registrar' }))
+
+    await usuario.click(await screen.findByRole('button', { name: 'Descartar intento' }))
+    await usuario.click(await screen.findByRole('button', { name: 'Sí, descartar' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Verificar registro' })).toBeNull())
+    expect(descartes).toBe(1)
+    expect(sessionStorage.getItem(`rt300-intento-comanda:${ocupada.folio}:${cuenta}`)).toBeNull()
+    screen.getAllByRole('button', { name: /^registrar$/i }).forEach((boton) => expect(boton).toBeEnabled())
+  }, 15_000)
+
   it('al abrir muestra primero las categorías y no los productos', async () => {
     abrirPagina()
 

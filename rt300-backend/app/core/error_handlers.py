@@ -1,9 +1,13 @@
 import logging
+import sqlite3
 
 from flask import Flask, g, jsonify
 from pydantic import ValidationError
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 from werkzeug.exceptions import HTTPException
 
+from .db import es_fallo_de_conexion
 from .errors import DomainError
 
 log = logging.getLogger(__name__)
@@ -28,6 +32,21 @@ def register_error_handlers(app: Flask) -> None:
     @app.errorhandler(DomainError)
     def _domain(e: DomainError):
         return jsonify(_body(e.code, e.message, e.detalle or None)), e.status
+
+    @app.errorhandler(DBAPIError)
+    @app.errorhandler(PoolTimeout)
+    def _base(e):
+        if not es_fallo_de_conexion(e):
+            return _unexpected(e)
+        log.error("Base de datos no disponible: %s", e.__class__.__name__)
+        return jsonify(_body("BASE_DE_DATOS_NO_DISPONIBLE",
+                             "No se puede conectar a la base de datos. Intenta de nuevo en unos momentos.")), 503
+
+    @app.errorhandler(sqlite3.Error)
+    def _almacen_local(e: sqlite3.Error):
+        log.exception("Almacén local no disponible")
+        return jsonify(_body("ALMACEN_LOCAL_NO_DISPONIBLE",
+                             "El almacenamiento local del servidor no está disponible. Avisa a sistemas.")), 503
 
     @app.errorhandler(ValidationError)
     def _pydantic(e: ValidationError):

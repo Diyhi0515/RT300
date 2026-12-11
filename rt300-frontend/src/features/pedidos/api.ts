@@ -180,6 +180,16 @@ export const consultarIntentoComanda = async (folio: number, cuenta: number) => 
   return estado
 }
 
+export const descartarIntentoComanda = async (folio: number, cuenta: number) => {
+  const registro = registroIntentoComanda(folio, cuenta)
+  const clave = sessionStorage.getItem(registro)
+  if (!clave) return
+  await http.post(`/folios/${folio}/cuentas/${cuenta}/comandas/intento/descartar`, null, {
+    headers: { 'Idempotency-Key': clave },
+  })
+  if (sessionStorage.getItem(registro) === clave) sessionStorage.removeItem(registro)
+}
+
 export const enviarComanda = async (folio: number, cuenta: number, datos: DatosEnvioComanda) => {
   const cuerpo = esquemaEnvioComanda.parse(datos)
   const registro = registroIntentoComanda(folio, cuenta)
@@ -193,9 +203,12 @@ export const enviarComanda = async (folio: number, cuenta: number, datos: DatosE
     headers: { 'Idempotency-Key': clave },
     timeout: TIEMPO_ENVIO_COMANDA_MS,
   }).then(({ data }) => esquemaComandaEnviada.parse(data)).catch((error: unknown) => {
-    if (error instanceof ErrorApi && error.code === 'PRECIO_CAMBIO') sessionStorage.removeItem(registro)
-    if (error instanceof ErrorApi && error.status >= 400 && error.status < 500 &&
-        error.code !== 'COMANDA_PENDIENTE') throw error
+    const definitivo = error instanceof ErrorApi && error.code !== 'COMANDA_PENDIENTE' &&
+      ![0, 502, 504].includes(error.status)
+    if (definitivo) {
+      sessionStorage.removeItem(registro)
+      throw error
+    }
     throw new ErrorApi(
       error instanceof ErrorApi ? error.status : 0,
       'COMANDA_RESULTADO_INCIERTO',
@@ -238,13 +251,12 @@ export interface DatosReimprimirComandas {
   nfol: number
   mesa: string
   uaut: string
+  cont: string
   mtvo: number
   items: ReferenciaItemComanda[]
 }
 
-export interface DatosEliminarComandas extends DatosReimprimirComandas {
-  cont: string
-}
+export type DatosEliminarComandas = DatosReimprimirComandas
 
 export const reimprimirComandas = async (datos: DatosReimprimirComandas) => {
   const { data } = await http.post('/comandas/reimprimir', datos)

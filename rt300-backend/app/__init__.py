@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import sqlite3
 from pathlib import Path
 
@@ -123,13 +124,22 @@ def create_app(config: Config | None = None) -> Flask:
         except Exception:
             app.logger.exception("health: fallo de BD")
             db_ok = False
+        datos_ok = _carpeta_con_escritura(cfg.revocados_db)
         impresion = "simulada" if cfg.gateway_mode.lower() == "fake" else "real"
-        return responder(SaludOut, {"status": "ok" if db_ok else "degraded", "db": db_ok, "impresion": impresion},
-                         200 if db_ok else 503)
+        salud_ok = db_ok and datos_ok
+        return responder(SaludOut, {"status": "ok" if salud_ok else "degraded", "db": db_ok, "datos": datos_ok,
+                                    "impresion": impresion}, 200 if salud_ok else 503)
 
     _registrar_frontend(app, cfg)
 
     return app
+
+
+def _carpeta_con_escritura(ruta: str) -> bool:
+    if not ruta:
+        return True
+    carpeta = Path(ruta).resolve().parent
+    return carpeta.is_dir() and os.access(carpeta, os.W_OK)
 
 
 def _registrar_frontend(app: Flask, cfg: Config) -> None:

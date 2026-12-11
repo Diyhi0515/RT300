@@ -24,7 +24,7 @@ cp .env.example .env
 docker compose up -d db               # SQL Server 2017
 docker compose up db-init             # restaura tbpos_new (~28 min la primera vez) y crea los usuarios de BD
 docker compose up -d --build backend
-curl http://localhost:5000/api/v1/health      # {"db": true, "status": "ok"}
+curl http://localhost:5000/api/v1/health      # {"datos": true, "db": true, "status": "ok"}
 ```
 
 Usuario de prueba: `GP1` / `123456` (también `GP2`, `GP5`, `GP6`). Pruebas unitarias:
@@ -64,7 +64,7 @@ Prefijo `/api/v1`, JSON, `Authorization: Bearer <JWT>` salvo `/health`, `/auth/u
 | `salon` | `GET /salon/parametros` · `GET /salon/mesas` · `GET /salon/folios/{nfol}/detalle` · `GET /salon/areas/{caco}/mesas` · `GET /salon/mesas/{mesa}` · `POST /salon/mesas/{mesa}/ocupar` · `POST …/habilitar` · `PATCH /salon/folios/{nfol}` |
 | `clientes` | `GET /folios/{nfol}/cuentas` · `GET /clientes` · `PUT /folios/{nfol}/cuentas/{ncta}` |
 | `menu` | secciones, platos, extras, datos de plato/extra, insumos alternativos, textos, centros de producción, imagen (`GET` pública; `POST`, `PUT` y `POST …/imagen/eliminar` solo admin) |
-| `comandas` | `POST /folios/{nfol}/cuentas/{ncta}/comandas` · `GET /folios/{nfol}/cuentas/{ncta}/comandas/intento` · `GET /folios/{nfol}/comandas` · `GET /comandas/motivos-eliminacion` · `POST /comandas/eliminar` · `POST /comandas/reimprimir` · `POST /comandas/{ntmp}/reintentar` (deshabilitada, responde `409 REINTENTO_NO_SEGURO` a una solicitud válida). Ver [contrato de comandas](../docs/01-backend-flask.md#comandas). |
+| `comandas` | `POST /folios/{nfol}/cuentas/{ncta}/comandas` · `GET /folios/{nfol}/cuentas/{ncta}/comandas/intento` · `POST /folios/{nfol}/cuentas/{ncta}/comandas/intento/descartar` · `GET /folios/{nfol}/comandas` · `GET /comandas/motivos-eliminacion` · `POST /comandas/eliminar` · `POST /comandas/reimprimir` · `POST /comandas/{ntmp}/reintentar` (deshabilitada, responde `409 REINTENTO_NO_SEGURO` a una solicitud válida). Ver [contrato de comandas](../docs/01-backend-flask.md#comandas). |
 | `cuentas` | `GET …/estado` · `POST …/imprimir` |
 
 Formato de error uniforme: `{ "error": { "code": "MESA_OCUPADA", "message": "…", "request_id": "…" } }`. El `request_id` también va en el
@@ -113,7 +113,7 @@ Todo por variables de entorno (ver `../.env.example`). Las principales:
 - Login sin enumeración de usuarios: usuario inexistente, sin acceso a pedidos, sin clave o clave errónea dan el mismo mensaje.
 - Límites: login 10/min por IP, `/auth/usuarios` 30/min, eliminar comanda 20/min; cuerpo máximo 1 MB.
 - **Acceso por local:** un usuario solo opera mesas, folios y comandas de su local (`403 OTRO_LOCAL` en caso contrario).
-- Eliminar comanda: el backend valida la clave del autorizador **antes** de escribir.
+- Eliminar y reimprimir comanda: el backend valida la clave del autorizador **antes** de escribir; el autorizador debe ser otra persona y se bloquea tras 5 claves incorrectas en 15 minutos.
 - Usuario de BD de mínimos permisos; puertos de Docker publicados solo en `127.0.0.1`; Flask sin depurador interactivo.
 - **Cabeceras HTTP seguras** en toda respuesta (`nosniff`, `X-Frame-Options: DENY`, CSP `default-src 'none'`, `no-referrer`, HSTS bajo HTTPS, `Cache-Control: no-store` salvo el menú).
 - **Límite de intentos por usuario** además de por IP (10 cada 10 min): frena la fuerza bruta distribuida contra una cuenta.

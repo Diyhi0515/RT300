@@ -47,6 +47,9 @@ class SqlComandasRepository(LocalQueries, PreciosQueries):
             params.append(p)
         self._exec_many(_INSERT_TMP, params)
 
+    def borrar_transaccion(self, ntra: int) -> None:
+        self._exec("DELETE FROM rttmp WHERE rttmpntra = :n", n=ntra)
+
     def cuenta_abierta(self, nfol: int, ncta: int) -> bool:
         return self._one("""SELECT 1 AS x FROM rtfol f JOIN rtfoc c ON c.rtfocnfol = f.rtfolnfol
                              WHERE f.rtfolnfol = :f AND f.rtfolestf = 1 AND f.rtfolmrcb = 0

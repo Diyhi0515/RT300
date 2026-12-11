@@ -2,7 +2,7 @@ import { delay, HttpResponse, http as rutaHttp } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { servidor } from '@/test/servidor'
 import { http } from '@/lib/http'
-import { consultarIntentoComanda, enviarComanda, hayIntentoComanda } from './api'
+import { consultarIntentoComanda, descartarIntentoComanda, enviarComanda, hayIntentoComanda } from './api'
 
 describe('enviarComanda: validación antes de salir del navegador', () => {
   it('verifica un intento pendiente por GET y conserva la clave hasta confirmarlo', async () => {
@@ -28,19 +28,20 @@ describe('enviarComanda: validación antes de salir del navegador', () => {
   it('tras agotar la espera, vuelve a solicitar el resultado con la misma clave', async () => {
     const claves: (string | null)[] = []
     const tiempos: (number | undefined)[] = []
+    const enviadas: unknown[] = []
     const interceptor = http.interceptors.request.use((config) => {
       tiempos.push(config.timeout)
-      // Provoca un timeout real de Axios sin esperar 75 segundos en la prueba.
+      enviadas.push(config.headers.get('Idempotency-Key'))
       if (tiempos.length === 1) {
         config.adapter = 'fetch'
-        config.timeout = 250
+        config.timeout = 1500
       }
       return config
     })
     servidor.use(
       rutaHttp.post('*/api/v1/folios/12/cuentas/2/comandas', async ({ request }) => {
         claves.push(request.headers.get('Idempotency-Key'))
-        if (claves.length === 1) await delay(800)
+        if (claves.length === 1) await delay(2500)
         return HttpResponse.json({ ntmp: 42, comanda: '42' })
       }),
     )
@@ -52,12 +53,13 @@ describe('enviarComanda: validación antes de salir del navegador', () => {
       })
       await expect(enviarComanda(12, 2, datos)).resolves.toMatchObject({ ntmp: 42 })
       expect(tiempos).toEqual([75_000, 75_000])
-      expect(claves[0]).toMatch(/^[0-9a-f]{32}$/)
-      expect(claves).toEqual([claves[0], claves[0]])
+      expect(enviadas[0]).toMatch(/^[0-9a-f]{32}$/)
+      expect(enviadas).toEqual([enviadas[0], enviadas[0]])
+      expect(claves.every((c) => c === enviadas[0])).toBe(true)
     } finally {
       http.interceptors.request.eject(interceptor)
     }
-  })
+  }, 15_000)
 
   it('avisa de un resultado incierto y conserva la clave hasta recibir confirmación', async () => {
     const claves: (string | null)[] = []
@@ -78,6 +80,31 @@ describe('enviarComanda: validación antes de salir del navegador', () => {
     await expect(enviarComanda(10, 2, datos)).resolves.toMatchObject({ ntmp: 12 })
     expect(claves[0]).toMatch(/^[0-9a-f]{32}$/)
     expect(claves[1]).toBe(claves[0])
+  })
+
+  it('libera la clave local ante un fallo definitivo del servidor', async () => {
+    servidor.use(
+      rutaHttp.post('*/api/v1/folios/20/cuentas/1/comandas', () =>
+        HttpResponse.json({ error: { code: 'ERROR_INTERNO' } }, { status: 500 }),
+      ),
+    )
+    const datos = { glos: '', items: [{ cart: '5101004', cant: 1 }] }
+    await expect(enviarComanda(20, 1, datos)).rejects.toMatchObject({ code: 'ERROR_INTERNO' })
+    expect(hayIntentoComanda(20, 1)).toBe(false)
+  })
+
+  it('descarta un intento pendiente y libera la clave local', async () => {
+    sessionStorage.setItem('rt300-intento-comanda:21:1', 'c'.repeat(32))
+    const claves: (string | null)[] = []
+    servidor.use(
+      rutaHttp.post('*/api/v1/folios/21/cuentas/1/comandas/intento/descartar', ({ request }) => {
+        claves.push(request.headers.get('Idempotency-Key'))
+        return HttpResponse.json({ estado: 'descartado' })
+      }),
+    )
+    await descartarIntentoComanda(21, 1)
+    expect(claves).toEqual(['c'.repeat(32)])
+    expect(hayIntentoComanda(21, 1)).toBe(false)
   })
 
   const espiar = () => {

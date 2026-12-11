@@ -55,11 +55,12 @@ export function ComandasMesaModal({ abierto, folio, mesa, alCerrar }: ComandasMe
       nfol: folio,
       mesa,
       uaut,
+      cont,
       mtvo,
       items: seleccion.map((i) => ({ ncom: i.comanda, item: i.item })),
     }
     try {
-      if (accion === 'eliminar') await eliminar.mutateAsync({ ...base, cont })
+      if (accion === 'eliminar') await eliminar.mutateAsync(base)
       else await reimprimir.mutateAsync(base)
     } catch {
       setIntentos((n) => n + 1)

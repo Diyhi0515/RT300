@@ -33,4 +33,5 @@ class MensajeOut(Salida):
 class SaludOut(Salida):
     status: str
     db: bool
+    datos: bool         # carpeta local de datos (revocados e intentos de comanda) con escritura
     impresion: str      # 'simulada' (GATEWAY_MODE=fake: no sale nada por la impresora) o 'real'

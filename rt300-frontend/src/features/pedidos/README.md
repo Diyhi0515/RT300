@@ -110,7 +110,7 @@ npm run build
 | `esquemas.test.ts` | Contrato: las respuestas reales del backend (`src/test/fixtures`, anonimizadas) cumplen los esquemas zod |
 | `components/FormularioOcupar.test.tsx` | Ocupar mesa envía solo `{caco, ccom, ncta}` (el mesero lo pone el servidor) |
 | `pages/ComandaPage.test.tsx` | Registrar comanda manda solo `{cart, cant}` (el precio lo decide el servidor) |
-| `components/ComandasMesaModal.test.tsx` | Listar, elegir y reimprimir o eliminar comandas con autorizador (la clave solo para eliminar) |
+| `components/ComandasMesaModal.test.tsx` | Listar, elegir y reimprimir o eliminar comandas con autorizador (la clave es obligatoria en ambas acciones) |
 | `api.test.ts` | El envío de la comanda se valida antes de salir y solo manda código y cantidad |
 | `borradorComanda.test.ts` | Borrador temporal de la comanda: guarda, recupera, borra y vence a las 12 horas |
 | `pages/ComandaPage.test.tsx` (borrador) | El borrador se guarda, sobrevive a recargar, se descarta al salir de la pantalla y se borra al registrar |
@@ -121,7 +121,7 @@ Flujo manual completo: [`docs/04-pruebas-locales.md`](../../../../docs/04-prueba
 
 ## Comandas de la mesa (eliminar y reimprimir)
 
-Botón "Comandas de la mesa" en el resumen de la mesa. Usa `GET /folios/{nfol}/comandas?mesa=`, `POST /comandas/reimprimir` y `POST /comandas/eliminar`. Se eligen productos, un motivo y un usuario autorizador; eliminar pide además la clave del autorizador (campo de contraseña, no se guarda y se borra al cerrar o si falla). Sin comandas vigentes el backend responde `SIN_COMANDAS` y la pantalla lo muestra como lista vacía. El fixture `src/test/fixtures/comandas-mesa.json` es armado a mano con datos ficticios, no capturado.
+Botón "Comandas de la mesa" en el resumen de la mesa. Usa `GET /folios/{nfol}/comandas?mesa=`, `POST /comandas/reimprimir` y `POST /comandas/eliminar`. Se eligen productos, un motivo y un usuario autorizador; reimprimir y eliminar piden la clave del autorizador (campo de contraseña, no se guarda y se borra al cerrar o si falla); el autorizador debe ser otra persona. Sin comandas vigentes el backend responde `SIN_COMANDAS` y la pantalla lo muestra como lista vacía. El fixture `src/test/fixtures/comandas-mesa.json` es armado a mano con datos ficticios, no capturado.
 
 ## Seguridad en el front
 
