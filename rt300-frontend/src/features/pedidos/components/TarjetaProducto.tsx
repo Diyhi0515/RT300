@@ -12,7 +12,7 @@ interface TarjetaProductoProps {
 }
 
 const recuadro =
-  'h-full min-h-28 w-2/5 max-w-40 shrink-0 rounded-xl short:min-h-24 md:max-lg:h-32 md:max-lg:min-h-0 md:max-lg:w-full md:max-lg:max-w-none'
+  'size-28 shrink-0 rounded-xl short:size-24 md:max-lg:h-32 md:max-lg:w-full'
 
 const boton =
   'grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl transition active:scale-90 short:size-9 lg:size-11'

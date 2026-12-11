@@ -8,8 +8,6 @@ import {
   Plus,
   Printer,
   ReceiptText,
-  UserRound,
-  Users,
   UtensilsCrossed,
 } from 'lucide-react'
 import { formatoMoneda, formatoNumero } from '@/features/salon/formato'
@@ -209,19 +207,6 @@ export function ResumenMesa({ mesa }: ResumenMesaProps) {
 
   return (
     <div className="flex flex-1 flex-col gap-4 px-5 pb-4 pt-5 short:gap-2.5 short:p-3">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-xs rounded-xl bg-club-pc/10 px-3 py-2">
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold text-muted">
-          <span className="inline-flex items-center gap-1.5">
-            <Users className="size-3.5 text-primary" aria-hidden />
-            Comensales: <strong className="text-fg">{mesa.comensales}</strong>
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <UserRound className="size-3.5 text-primary" aria-hidden />
-            Mozo: <strong className="text-fg">{mesa.mozo ?? '-'}</strong>
-          </span>
-        </p>
-      </div>
-
       {editando ? (
         <div className="space-y-3 rounded-2xl border border-line p-3">
           <h4 className="text-sm font-bold text-primary">Datos de la mesa</h4>
@@ -272,16 +257,26 @@ export function ResumenMesa({ mesa }: ResumenMesaProps) {
         />
       ) : (
         <>
-          {mesa.cuentas.length > 1 && (
-            <div className="-mb-1 -mt-3 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setVerTodas(true)}
-                className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-club-primary transition hover:bg-club-pc/10 active:scale-95"
-              >
-                <LayoutList className="size-3.5" aria-hidden />
-                Ver más cuentas
-              </button>
+          {(cuenta || mesa.cuentas.length > 1) && (
+            <div className="-mb-3 -mt-3 flex items-center justify-between gap-2">
+              <h4 className="min-w-0 truncate text-sm font-bold">
+                {cuenta && (
+                  <>
+                    Cuenta {cuenta.numero}
+                    <span className="font-medium text-muted"> · {cuenta.nombre}</span>
+                  </>
+                )}
+              </h4>
+              {mesa.cuentas.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setVerTodas(true)}
+                  className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-club-primary transition hover:bg-club-pc/10 active:scale-95"
+                >
+                  <LayoutList className="size-3.5" aria-hidden />
+                  Ver más cuentas
+                </button>
+              )}
             </div>
           )}
           <div
@@ -341,11 +336,6 @@ export function ResumenMesa({ mesa }: ResumenMesaProps) {
 
           {cuenta && (
             <>
-              <h4 className="mt-3 min-w-0 truncate text-sm font-bold">
-                Cuenta {cuenta.numero}
-                <span className="font-medium text-muted"> · {cuenta.nombre}</span>
-              </h4>
-
               <div className="flex min-h-[9rem] flex-col overflow-hidden rounded-2xl border-2 border-primary/70 md:flex-1">
                 <div
                   className={`grid ${COLUMNAS} items-center gap-x-2 overflow-hidden bg-club-pc/10 px-3 py-2 text-center text-[10px] [scrollbar-gutter:stable] font-extrabold uppercase tracking-wide text-club-primary`}
@@ -390,31 +380,30 @@ export function ResumenMesa({ mesa }: ResumenMesaProps) {
                 )}
               </div>
 
-              <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-club-pc to-club-tertiary p-4 text-white shadow-[0_14px_30px_rgba(43,83,184,.4)] short:px-3 short:py-2">
-                <div className="relative flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-sm short:text-xs font-extrabold uppercase tracking-wider text-white">
-                      Total consumo
-                    </p>
-                  </div>
-                  <strong className="text-3xl font-extrabold leading-none tracking-tight tabular-nums short:text-xl">
-                    {formatoMoneda(totalActiva)}
-                  </strong>
-                </div>
-              </div>
-
-              <div className="grid gap-2">
+              <div className="flex items-stretch gap-2">
                 <button
                   type="button"
                   disabled={cuenta.liquidada}
                   onClick={() =>
                     navigate(`/pedidos/comanda/${encodeURIComponent(mesa.codigo)}/${cuenta.numero}`)
                   }
-                  className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-club-pc to-club-tertiary text-base font-bold text-white shadow-[0_10px_24px_rgba(43,83,184,.35)] transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none short:h-10 short:text-sm"
+                  className="shrink-0 cursor-pointer whitespace-nowrap rounded-2xl bg-gradient-to-r from-club-pc to-club-tertiary px-4 text-sm font-bold text-white md:max-lg:px-3 shadow-[0_10px_24px_rgba(43,83,184,.35)] transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
                 >
-                  <UtensilsCrossed className="size-5" />
                   Nueva comanda
                 </button>
+                <div className="relative min-w-0 flex-1 overflow-hidden rounded-2xl bg-gradient-to-br from-club-pc to-club-tertiary p-4 text-white md:max-lg:p-3 shadow-[0_14px_30px_rgba(43,83,184,.4)] short:px-3 short:py-2">
+                  <div className="relative flex items-center justify-between gap-3">
+                    <p className="text-sm short:text-xs font-extrabold uppercase tracking-wider text-white">
+                      Total
+                    </p>
+                    <strong className="text-3xl font-extrabold leading-none tracking-tight tabular-nums md:max-lg:text-2xl short:text-xl">
+                      {formatoMoneda(totalActiva)}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid gap-2">
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"

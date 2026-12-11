@@ -145,7 +145,8 @@ export const usePlatos = (seccion: number | null, subseccion: number, cuentaPrec
     queryKey: [...claves.platos(seccion ?? 0, subseccion), cuentaPrecio],
     queryFn: () => listarPlatos(seccion as number, subseccion, cuentaPrecio),
     enabled: seccion !== null,
-    staleTime: cuentaPrecio ? 0 : 5 * 60_000,
+    staleTime: cuentaPrecio ? 0 : 15_000,
+    refetchOnWindowFocus: true,
     select: (platos) => platos.map(aPlato),
   })
 

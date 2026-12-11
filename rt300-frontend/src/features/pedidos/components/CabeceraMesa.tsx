@@ -1,4 +1,4 @@
-import { Hash, X } from 'lucide-react'
+import { Hash, UserRound, Users, X } from 'lucide-react'
 import { useAreas } from '../hooks'
 import { usePedidos } from '../store'
 import type { MesaPlano } from '../types'
@@ -60,6 +60,18 @@ export function CabeceraMesa({ mesa, cerrable = false, tinte = true }: CabeceraM
           </button>
         )}
       </div>
+      {mesa.folio > 0 && (
+        <p className="relative mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-club-pc/10 px-3 py-2 text-xs font-semibold text-muted short:mt-2 short:py-1.5">
+          <span className="inline-flex items-center gap-1.5">
+            <Users className="size-3.5 text-primary" aria-hidden />
+            Comensales: <strong className="text-fg">{mesa.comensales}</strong>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <UserRound className="size-3.5 text-primary" aria-hidden />
+            Mozo: <strong className="text-fg">{mesa.mozo ?? '-'}</strong>
+          </span>
+        </p>
+      )}
     </header>
   )
 }
