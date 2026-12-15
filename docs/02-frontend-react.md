@@ -166,7 +166,7 @@ flowchart TD
 
 ### 5.3 Verificar el registro
 
-Si el resultado del envío es incierto, la UI conserva el carrito y la `Idempotency-Key` del intento, y ofrece **Verificar registro**. El botón consulta `GET /folios/{nfol}/cuentas/{ncta}/comandas/intento` con la misma clave. Un registro confirmado muestra la referencia original. Un resultado sin confirmar mantiene bloqueado **Registrar**. Si el servidor devuelve `sin_registro`, **Registrar** vuelve a estar disponible y usa la misma clave.
+Si el resultado del envío es incierto, la UI conserva el carrito y la `Idempotency-Key` del intento, y ofrece **Verificar registro**. El botón consulta `GET /folios/{nfol}/cuentas/{ncta}/comandas/intento` con la misma clave. Un registro confirmado muestra la referencia original. Un resultado sin confirmar mantiene bloqueado **Registrar**. Si el servidor devuelve `sin_registro`, **Registrar** vuelve a estar disponible y usa la misma clave. Junto a Verificar registro hay **Descartar intento** (con confirmación): llama a `POST …/comandas/intento/descartar` y libera la clave local; úsalo solo después de revisar las comandas de la mesa. Ante un fallo definitivo del servidor (cualquier error salvo red, 502, 504 y `COMANDA_PENDIENTE`) la clave local se borra sola y no aparece el aviso de intento pendiente.
 
 ---
 

@@ -4,8 +4,51 @@ Qué se construyó, qué cambió respecto al sistema antiguo (`RT-300WEB`, PHP) 
 indica la fecha. Las fechas son de 2026.
 
 Documentos relacionados: [00 arquitectura](00-arquitectura-general.md) · [01 backend](01-backend-flask.md) ·
-[03 puesta en marcha](03-puesta-en-marcha.md) · [04 pruebas locales](04-pruebas-locales.md) · [README del backend](../rt300-backend/README.md) ·
+[03 puesta en marcha](03-puesta-en-marcha.md) · [04 pruebas locales](04-pruebas-locales.md) · [06 auditoría de comandas](06-auditoria-comandas.md) · [07 auditoría profunda](07-auditoria-profunda-comandas.md) · [08 auditoría final](08-auditoria-final-comandas.md) · [README del backend](../rt300-backend/README.md) ·
 [README del login (front)](../rt300-frontend/src/features/auth/README.md)
+
+## 2026-12-10 — Productos y categorías en tablets e iPads
+
+- **Productos:** entre 768 y 1023 px (iPad vertical) las tarjetas pasan a formato vertical (foto arriba, nombre, precio y botón abajo) en dos columnas; antes era una sola columna con mucho espacio vacío. De 1024 a 1279 px (iPad horizontal) hay dos columnas con tarjeta horizontal (`minmax(15rem, 1fr)`); desde 1280 px sigue igual.
+- **Buscador:** en tablet vertical ocupa todo el ancho y los botones Categorías y Subcategoría van debajo (antes el texto se cortaba).
+- **Categorías:** siguen en dos columnas legibles (tres partían palabras como «ENERGIZANTE S»); en tablet vertical las tarjetas son algo más bajas.
+- **Contador de cantidad:** en tablet vertical, al agregar un producto el contador (−, cantidad, +) ya no se sale de la tarjeta; si no cabe junto al precio, baja a su propia línea. Medido con 10 unidades a 390, 768, 834, 975×440, 1024 y 1180 px.
+- **Resumen de la comanda:** los botones Nota, Extras y Centro van en una sola fila de tres botones iguales junto al de eliminar (antes Centro bajaba a otra línea y quedaba desalineado). Corregido también un espacio faltante en la clase del botón de eliminar (`ResumenComanda.tsx`). Medido a 768, 834, 975×440, 1024, 1180 y 1366 px.
+- **Fotos en modo oscuro:** el recuadro de la foto del producto ya no lleva marco ni fondo blanco en modo oscuro (fondo translúcido y sin relleno); en modo claro queda igual. Si una foto trae el blanco incrustado en la propia imagen, ese blanco sigue viéndose.
+- **Imágenes nuevas en pedidos:** la lista de productos se guardaba 5 minutos en el navegador y no se volvía a pedir, así que una imagen subida desde otro equipo no aparecía hasta cerrar sesión. Ahora dura 15 segundos y se vuelve a pedir al regresar a la pestaña (`hooks.ts`, `usePlatos`). En el mismo navegador el cambio ya se veía al instante. El servidor siempre respondió con el dato nuevo (`Cache-Control: no-store`).
+- **Panel de la mesa:** el recuadro con Comensales y Mozo subió a la cabecera, justo debajo de las etiquetas Ocupada y Comanda, y ya no queda separado más abajo (`CabeceraMesa.tsx`, `ResumenMesa.tsx`). Solo aparece en mesas con comanda abierta.
+- **Fotos de producto del mismo tamaño:** el recuadro de la foto es fijo (96 px en las tarjetas horizontales; 128 px de alto y todo el ancho en iPad vertical), con la imagen completa dentro (`object-contain`). Antes la foto ocupaba el alto de la tarjeta y una imagen muy alta estiraba la tarjeta y descuadraba las demás (`TarjetaProducto.tsx`). Probado con una imagen de 200×1200.
+- **Cuenta y Ver más cuentas:** el título «Cuenta N · nombre» subió encima de las pestañas de cuentas y «Ver más cuentas» quedó en esa misma fila, a la derecha (`ResumenMesa.tsx`). Si el nombre es largo se corta con puntos suspensivos.
+- **Botón Nueva comanda:** quedó en la misma fila que el total, a su izquierda y fuera de la barra azul, sin ícono. La barra dice solo «Total» para que ambos quepan; en tablet vertical se compactan el botón y el monto (`ResumenMesa.tsx`). Libera una fila completa del panel de la mesa.
+- Archivos: `TarjetaProducto.tsx`, `ProductosComanda.tsx` y `CategoriasComanda.tsx`. Medido a 768×1024, 834×1112, 1024×768 y 1180×820, sin desplazamiento de página.
+
+## 2026-12-10 — Corrección de los hallazgos restantes y auditoría final
+
+- **Backend:** reimprimir exige la clave del autorizador (B-02); el autorizador debe ser otra persona (B-04) y se bloquea tras 5 claves incorrectas en 15 minutos (B-03, mitigación: el hash heredado sigue siendo débil); un rechazo del servicio borra las filas de `rttmp` de esa transacción (B-15).
+- **Frontend:** la clave del autorizador es obligatoria también al reimprimir; una cuenta liquidada ya no abre la pantalla de comanda (F-08); sin desplazamiento de página en tablet vertical (F-06), más alto útil en apaisado bajo (F-05) y cabecera sin encimarse a 768 px (A-01).
+- **Operación:** `rt-axon-db` con `restart: unless-stopped` (O-01).
+- Decisiones de negocio pendientes: B-08 (productos a Bs 0), F-04 (textos e insumos en pantalla), B-04 (rol de supervisor).
+- Informe de la tercera auditoría, con las pruebas en vivo: [08](08-auditoria-final-comandas.md).
+
+## 2026-12-10 — Corrección de los hallazgos N-01 a N-10
+
+- **Backend:** la clave de idempotencia queda pendiente solo ante un fallo del servicio posterior a la invocación; rechazos y errores previos la liberan (N-01, N-02). Nuevo `POST …/comandas/intento/descartar`. `Idempotency-Key` obligatoria (N-07). Los intentos guardan fecha y se eliminan a los 7 días (N-08). Errores globales `503` para la base y el almacén local, y `datos` en `/health` (N-03, N-09). El límite de login por usuario cuenta solo los fallos (N-10).
+- **Frontend:** botón **Descartar intento**, borrado de la clave local ante fallos definitivos y mensajes de los códigos nuevos (N-01, N-03); los 11 archivos desfasados se igualaron al commit y se estabilizó una prueba (N-05, N-06).
+- **Repositorio:** carpeta `rt300-backend/.pytest-comandas-rt300/` eliminada del disco y agregada a `.gitignore` (N-04).
+- Detalle y verificación en [07](07-auditoria-profunda-comandas.md#seguimiento-de-las-correcciones-2026-12-10).
+
+## 2026-12-10 — Auditoría profunda del proceso de comanda (segunda vuelta)
+
+- Informe en [07-auditoria-profunda-comandas.md](07-auditoria-profunda-comandas.md): 13 de los 28 hallazgos anteriores quedaron corregidos o reemplazados, 15 siguen abiertos y hay 11 nuevos (26 abiertos; 4 altos).
+- Los altos abiertos son: reimprimir sin clave (B-02), clave del autorizador adivinable (B-03), cuenta bloqueada para siempre tras una falla del servicio (N-01) y clave de envío pendiente tras un error interno (N-02).
+- La carpeta `rt300-frontend` de la copia local tenía 11 archivos distintos del commit (N-05); no se tocaron.
+- Se escribieron y borraron 20 transacciones de prueba en `rttmp`; el contador `rtsrl` quedó adelantado.
+
+## 2026-12-10 — Auditoría del proceso de comanda
+
+- Informe completo en [06-auditoria-comandas.md](06-auditoria-comandas.md), con 28 hallazgos (5 altos), pruebas repetibles en [`auditoria-comandas/`](auditoria-comandas/) y la lista de lo que falta verificar.
+- No se cambió código de la aplicación. Se registraron comandas de prueba en `rttmp` (transacciones 312829 a 312840) contra el servicio simulado y se borraron todas; el contador `rtsrl` quedó adelantado en 12.
+- Los altos son: reintentar una transacción ajena (B-01), reimprimir sin clave (B-02), clave del autorizador con colisiones (B-03), envío sin idempotencia (B-05) y tiempo de espera del cliente de 20 s frente a 30 s del servicio (F-01).
 
 ## 2026-12-04 — Ver, reemplazar y eliminar imágenes de productos (backend)
 
@@ -224,7 +267,7 @@ El equipo de front subió las pantallas nuevas (`808abf5`: `/inicio`, `/pedidos`
 | Mesas enriquecidas | `GET /salon/areas/{caco}/mesas` y `/salon/parametros` devuelven `capacidad` (sillas), `posx`, `posy` y, si está ocupada, `comensales` del folio, `mozo`, `cven`, `apertura` (ISO), `cuentas` y `consumo`, en una sola consulta. **`comensales` pasó a significar los del folio; las sillas son `capacidad`** |
 | `GET /salon/mesas` | Todas las mesas del local del usuario en una llamada (el front cuenta ocupadas por área) |
 | `GET /salon/folios/{nfol}/detalle` | Cuentas del folio con cliente y líneas de consumo, en 2 consultas (sin una por cuenta) |
-| `POST /folios/{nfol}/cuentas/{ncta}/comandas` | **El servidor arma la comanda**: el cliente envía `{ cart, cant }`. Precio (con la lista de la cuenta), centro de producción e insumos salen de la base; `rttmp` queda con las mismas filas que generaba el navegador antiguo. En esta versión todavía existía `POST /comandas` de bajo nivel, eliminado posteriormente. |
+| `POST /folios/{nfol}/cuentas/{ncta}/comandas` | **El servidor arma la comanda**: el cliente solo envía `{ cart, cant }`. Precio (con la lista de la cuenta), centro de producción e insumos salen de la base; `rttmp` queda con las mismas filas que generaba el navegador antiguo. Corrige que el servidor aceptaba el precio enviado por el cliente. `POST /comandas` sigue disponible como bajo nivel |
 | Insumos | Cantidad total = producto + merma (así está en 1,06 millones de filas reales de `rtcia`; el JS antiguo tenía un error de concatenación de textos que daba otro resultado según los decimales) |
 | `GET /clientes` | La búsqueda por nombre ahora también devuelve `nruc` |
 | Ficha del plato | `/menu/platos/{cart}` devuelve `descripcion` |
@@ -378,7 +421,7 @@ No se portó `datos_modifica_insumo_rt300c`: está marcada «Eliminar» en el PH
 | Guardar comanda sin validar la cuenta | Exige que la cuenta esté abierta | Evita datos huérfanos |
 | Editar cuenta sin validar la mesa | Exige mesa ocupada y del mismo folio | Idem |
 | El servicio validaba la clave del supervisor | El backend la valida antes de escribir en `rttmp` | No dejar filas huérfanas |
-| Si el servicio fallaba tras el commit, el resultado podía quedar incierto | Inicialmente se añadió `POST /comandas/{ntmp}/reintentar`. La ruta quedó deshabilitada posteriormente. | Consultar el [contrato vigente de verificación](01-backend-flask.md#comandas). |
+| Si el servicio fallaba tras el commit, `rttmp` quedaba huérfana | El error trae `ntmp` y existe `POST /comandas/{ntmp}/reintentar` | Reintento idempotente |
 | Una consulta por fila (precios, insumos, cuentas, detalle) | JOIN / `OUTER APPLY` / `IN (…)` por lote; INSERT de `rttmp` en lote | Rendimiento |
 | SQL concatenado | Todo parametrizado | Inyección SQL |
 | `new data()` compartía el enlace ODBC y dejaba datos vacíos | Una conexión por petición, resultados materializados | Ver [01 §12](01-backend-flask.md) |

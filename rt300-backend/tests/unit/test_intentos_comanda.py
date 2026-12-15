@@ -3,9 +3,9 @@ from flask_jwt_extended import create_access_token
 
 from app import create_app
 from app.config import Config
-from app.core.errors import Conflict, GatewayError
+from app.core.errors import Conflict, DomainError, GatewayError
 from app.modules.comandas import routes
-from app.modules.comandas.intentos import enviar_una_vez
+from app.modules.comandas.intentos import consultar_intento, descartar_intento, enviar_una_vez
 
 
 def test_repetir_envio_exitoso_devuelve_la_misma_comanda(tmp_path):
@@ -26,6 +26,56 @@ def test_respuesta_incierta_no_reenvia(tmp_path):
     with pytest.raises(Conflict) as error:
         enviar_una_vez(*args, lambda: pytest.fail("reenvío incierto"))
     assert error.value.code == "COMANDA_PENDIENTE"
+
+
+def test_fallo_antes_de_llamar_al_servicio_libera_la_clave(tmp_path):
+    args = (tmp_path / "revocados.sqlite", "clave", "mesa", "pedido")
+
+    def caer():
+        raise RuntimeError("base caída")
+
+    with pytest.raises(RuntimeError):
+        enviar_una_vez(*args, caer)
+    assert consultar_intento(*args[:2], "mesa") == {"estado": "sin_registro"}
+    assert enviar_una_vez(*args, lambda: {"ntmp": 1}) == {"ntmp": 1}
+
+
+def test_rechazo_definitivo_libera_la_clave(tmp_path):
+    args = (tmp_path / "revocados.sqlite", "clave", "mesa", "pedido")
+
+    def rechazar():
+        raise DomainError("rechazada", "COMANDA_RECHAZADA")
+
+    with pytest.raises(DomainError):
+        enviar_una_vez(*args, rechazar)
+    assert enviar_una_vez(*args, lambda: {"ntmp": 2}) == {"ntmp": 2}
+
+
+def test_descartar_solo_un_intento_sin_confirmar(tmp_path):
+    ruta = tmp_path / "revocados.sqlite"
+
+    def perder():
+        raise GatewayError("Timeout")
+
+    with pytest.raises(GatewayError):
+        enviar_una_vez(ruta, "k1", "mesa", "pedido", perder)
+    assert descartar_intento(ruta, "k1", "mesa") == {"estado": "descartado"}
+    assert descartar_intento(ruta, "k1", "mesa") == {"estado": "sin_registro"}
+    enviar_una_vez(ruta, "k2", "mesa", "pedido", lambda: {"ntmp": 3})
+    with pytest.raises(Conflict) as error:
+        descartar_intento(ruta, "k2", "mesa")
+    assert error.value.code == "INTENTO_REGISTRADO"
+
+
+def test_intentos_antiguos_se_eliminan(tmp_path):
+    import sqlite3
+    import time
+    ruta = tmp_path / "revocados.sqlite"
+    enviar_una_vez(ruta, "vieja", "mesa", "pedido", lambda: {"ntmp": 4})
+    with sqlite3.connect(tmp_path / "intentos_comanda.sqlite") as db:
+        db.execute("UPDATE intentos SET creado = ?", (time.time() - 8 * 24 * 3600,))
+    enviar_una_vez(ruta, "nueva", "mesa", "pedido", lambda: {"ntmp": 5})
+    assert consultar_intento(ruta, "vieja", "mesa") == {"estado": "sin_registro"}
 
 
 def test_registrar_y_reintentar_por_http(tmp_path, monkeypatch):
@@ -68,3 +118,10 @@ def test_registrar_y_reintentar_por_http(tmp_path, monkeypatch):
     assert directo.status_code == 409
     assert directo.get_json()["error"]["code"] == "REINTENTO_NO_SEGURO"
     assert llamadas == [("garzon", 10, 1), ("garzon", 11, 1)]
+    sin_clave = cliente.post(url, json=datos, headers={"Authorization": headers["Authorization"]})
+    assert sin_clave.status_code == 422
+    descartado = cliente.post(incierto + "/intento/descartar", headers=headers)
+    assert descartado.get_json() == {"estado": "descartado"}
+    assert cliente.get(incierto + "/intento", headers=headers).get_json() == {"estado": "sin_registro"}
+    registrada = cliente.post(url + "/intento/descartar", headers=headers)
+    assert registrada.status_code == 409

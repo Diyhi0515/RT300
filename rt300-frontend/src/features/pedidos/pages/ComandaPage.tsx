@@ -7,7 +7,7 @@ import { formatoMoneda } from '@/features/salon/formato'
 import { vibrar } from '@/lib/vibrar'
 import { notificar } from '@/shared/avisos/almacen'
 import { HojaInferior } from '@/shared/ui/HojaInferior'
-import { consultarIntentoComanda, hayIntentoComanda } from '../api'
+import { consultarIntentoComanda, descartarIntentoComanda, hayIntentoComanda } from '../api'
 import { borrarBorrador, guardarBorrador, leerBorrador } from '../borradorComanda'
 import { cantidadItems, textoVistaPrevia, totalItems } from '../calculos'
 import { MAXIMO_CANTIDAD_PRODUCTO, MAXIMO_PRODUCTOS_COMANDA } from '../limites'
@@ -34,7 +34,8 @@ export function ComandaPage() {
   if (cargandoMesas || cargandoCuentas) {
     return <CargadorDiferido label="Cargando la mesa..." className="py-24" />
   }
-  if (!mesa || !Number.isInteger(numero) || !mesa.cuentas.some((c) => c.numero === numero)) {
+  const cuentaActual = mesa?.cuentas.find((c) => c.numero === numero)
+  if (!mesa || !Number.isInteger(numero) || !cuentaActual || cuentaActual.liquidada) {
     return <Navigate to="/pedidos" replace />
   }
 
@@ -55,6 +56,7 @@ function Contenido({ mesa, numero }: ContenidoProps) {
   const refrescar = useRefrescar()
   const [requiereVerificar, setRequiereVerificar] = useState(() => hayIntentoComanda(mesa.folio, numero))
   const [verificando, setVerificando] = useState(false)
+  const [confirmandoDescarte, setConfirmandoDescarte] = useState(false)
   const modoServicio = useModoImpresion()
   const [seccionElegida, setSeccionElegida] = useState<SeccionMenu | null>(null)
   const [subseccion, setSubseccion] = useState(0)
@@ -246,6 +248,22 @@ function Contenido({ mesa, numero }: ContenidoProps) {
     }
   }
 
+  const descartarEnvio = async () => {
+    if (registrando.current) return
+    registrando.current = true
+    setVerificando(true)
+    try {
+      await descartarIntentoComanda(mesa.folio, numero)
+      setRequiereVerificar(false)
+      notificar.informacion('Intento descartado. Ya puedes registrar la comanda de nuevo.')
+    } catch {
+      notificar.error('No se pudo descartar el intento. Verifica las comandas de la mesa.')
+    } finally {
+      setVerificando(false)
+      registrando.current = false
+    }
+  }
+
   const pedirEnvio = () => {
     if (!items.length || registrando.current || requiereVerificar) return
     setResumenAbierto(false)
@@ -290,7 +308,7 @@ function Contenido({ mesa, numero }: ContenidoProps) {
   )
 
   return (
-    <div className="space-y-4 pb-28 [--enc:4.25rem] sm:space-y-5 sm:[--enc:4.75rem] md:grid md:h-[calc(var(--alto-app,100dvh)-var(--tope)-var(--pie))] md:grid-cols-[minmax(0,1fr)_320px] md:grid-rows-[minmax(0,1fr)] md:gap-x-4 md:space-y-0 md:pb-0 md:[--pie:88px] md:[--tope:88px] lg:grid-cols-[minmax(0,1fr)_380px] min-[1400px]:grid-cols-[minmax(0,1fr)_420px] escritorio:md:[--pie:18px] short:space-y-3 short:[--enc:3.5rem] short:md:[--pie:76px] short:md:[--tope:72px] short:escritorio:md:[--pie:18px] max-lg:apaisado:md:grid-cols-[minmax(0,1fr)]!">
+    <div className="space-y-4 pb-28 [--enc:4.25rem] sm:space-y-5 sm:[--enc:4.75rem] md:grid md:h-[calc(var(--alto-app,100dvh)-var(--tope)-var(--pie))] md:grid-cols-[minmax(0,1fr)_320px] md:grid-rows-[minmax(0,1fr)] md:gap-x-4 md:space-y-0 md:pb-0 md:[--pie:96px] md:[--tope:105px] lg:grid-cols-[minmax(0,1fr)_380px] min-[1400px]:grid-cols-[minmax(0,1fr)_420px] escritorio:md:[--pie:18px] short:space-y-3 short:[--enc:3.5rem] short:md:[--pie:76px] short:md:[--tope:72px] short:escritorio:md:[--pie:18px] max-lg:apaisado:md:grid-cols-[minmax(0,1fr)]!">
       {cantidad > 0 && (
         <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+84px)] z-30 animate-[subir_0.18s_ease-out] px-3 short:bottom-[calc(env(safe-area-inset-bottom)+56px)] md:hidden max-lg:apaisado:md:block!">
           <div className="mx-auto flex max-w-lg items-center gap-2 rounded-2xl border border-line bg-surface p-2 shadow-[0_10px_30px_rgba(1,21,38,.22)]">
@@ -350,7 +368,7 @@ function Contenido({ mesa, numero }: ContenidoProps) {
                 Mesa {mesa.codigo} · Cuenta {numero}
               </p>
             </div>
-            <div className="hidden flex-wrap gap-2 text-xs font-bold md:flex max-lg:apaisado:md:hidden!">
+            <div className="hidden flex-wrap gap-2 text-xs font-bold lg:flex">
               <span className="inline-flex items-center gap-1.5 rounded-lg bg-club-pc/10 px-2.5 py-1.5 text-club-primary">
                 <Store className="size-3.5" aria-hidden />
                 {perfil?.local ?? 'Local'}
@@ -366,10 +384,16 @@ function Contenido({ mesa, numero }: ContenidoProps) {
         {requiereVerificar && (
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface p-3">
             <p className="text-sm">Hay un intento de registro pendiente de verificar para esta cuenta.</p>
-            <button type="button" disabled={verificando} onClick={() => void verificarEnvio()}
-              className="rounded-lg bg-primary px-3 py-2 text-sm font-bold text-white disabled:opacity-50">
-              {verificando ? 'Verificando…' : 'Verificar registro'}
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={verificando} onClick={() => void verificarEnvio()}
+                className="rounded-lg bg-primary px-3 py-2 text-sm font-bold text-white disabled:opacity-50">
+                {verificando ? 'Verificando…' : 'Verificar registro'}
+              </button>
+              <button type="button" disabled={verificando} onClick={() => setConfirmandoDescarte(true)}
+                className="rounded-lg border border-line px-3 py-2 text-sm font-bold disabled:opacity-50">
+                Descartar intento
+              </button>
+            </div>
           </div>
         )}
         <div className="min-w-0 md:min-h-0 md:flex-1">
@@ -490,6 +514,18 @@ function Contenido({ mesa, numero }: ContenidoProps) {
           alCerrar={() => setEdicion(null)}
         />
       )}
+      <ConfirmarAccion
+        abierto={confirmandoDescarte}
+        peligro
+        titulo="¿Descartar el intento?"
+        mensaje="Úsalo solo si ya revisaste las comandas de la mesa y la comanda no aparece. Si sí aparece, descartarla provocaría un duplicado."
+        textoConfirmar="Sí, descartar"
+        alConfirmar={() => {
+          setConfirmandoDescarte(false)
+          void descartarEnvio()
+        }}
+        alCancelar={() => setConfirmandoDescarte(false)}
+      />
       <ConfirmarAccion
         abierto={confirmandoSalida || salidaHistorial.state === 'blocked'}
         peligro

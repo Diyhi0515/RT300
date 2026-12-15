@@ -47,7 +47,7 @@ Conectar con un cliente SQL (Azure Data Studio, DBeaver, SSMS): servidor `localh
 
 ```bash
 docker compose up -d --build backend
-curl http://localhost:5000/api/v1/health      # {"db": true, "status": "ok"}
+curl http://localhost:5000/api/v1/health      # {"datos": true, "db": true, "status": "ok"}
 ```
 
 El código se monta en caliente (`--reload`), sin depurador interactivo. Logs: `docker compose logs -f backend`.

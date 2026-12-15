@@ -134,7 +134,7 @@ sequenceDiagram
 
 - **El JWT lleva:** `usuario`, `local (cloc)`, `almacén (calm)`, `rol`. **Nunca la clave.**
 - Roles previstos: `garzon`, `cajero`, `admin`. Se derivan de `rturt` / datos de `adusr` (por confirmar).
-- Acciones sensibles (eliminar comanda) exigen además **usuario autorizador + clave** en el cuerpo, como hoy (`uaut`, `cont`); el backend la **verifica antes de escribir** en `rttmp`.
+- Acciones sensibles (eliminar y reimprimir comanda) exigen además **usuario autorizador + clave** en el cuerpo (`uaut`, `cont`); el backend la **verifica antes de escribir** en `rttmp`. El autorizador debe ser otra persona distinta de quien pide (`403 AUTORIZADOR_IGUAL`) y cinco claves incorrectas en 15 minutos bloquean a ese autorizador (`429 AUTORIZADOR_BLOQUEADO`; el contador se guarda en `bloqueo_autorizador.sqlite`, junto a `REVOCADOS_DB`). El hash de `adusr` es el heredado y sigue siendo débil: el bloqueo es una mitigación.
 - Usuario inexistente, sin acceso a pedidos, sin clave o clave errónea devuelven **el mismo mensaje** (no se revela qué usuarios existen). Los motivos de configuración (deshabilitado, sin local…) solo se informan tras una clave correcta.
 - `POST /auth/logout` **revoca** el token de acceso (cabecera `Authorization`, si hay) y el de renovación (cookie `rt300_rt`), y borra la cookie. Nunca falla por un token vencido. Los revocados se guardan en SQLite (o Redis con `REDIS_URL`).
 - **Cookie de renovación:** `HttpOnly; SameSite=Strict; Path=/api/v1/auth`, `Secure` fuera de desarrollo (`COOKIE_SECURE` lo fuerza). `/auth/refresh` y `/auth/logout` exigen la cabecera `X-Requested-With: rt300` (defensa CSRF) y responden `403 CSRF` sin ella. CORS permite credenciales solo a los orígenes de `CORS_ORIGINS`.
@@ -145,6 +145,8 @@ sequenceDiagram
 ---
 
 ## 5. API REST v1 (mapa legacy → nuevo)
+
+Errores globales: una caída de la base en cualquier ruta responde `503 BASE_DE_DATOS_NO_DISPONIBLE` y un fallo del almacén local SQLite (revocados e intentos), `503 ALMACEN_LOCAL_NO_DISPONIBLE`. `GET /health` suma `datos` (escritura en la carpeta local) y devuelve 503 `degraded` si la base o esa carpeta fallan. El límite de login por usuario (10 por 10 minutos) solo cuenta los ingresos fallidos.
 
 Prefijo `/api/v1`. Todo requiere `Authorization: Bearer <JWT>` salvo `/health`, `/auth/usuarios`, `/auth/login` y la imagen del plato.
 Hay una colección lista para importar en Bruno/Postman: [`docs/bruno/RT300.postman_collection.json`](bruno/RT300.postman_collection.json).
@@ -198,13 +200,14 @@ Todas las rutas llevan el prefijo `/api/v1` y requieren una sesión autenticada.
 
 | Método y ruta | Comportamiento |
 |---|---|
-| `POST /folios/{nfol}/cuentas/{ncta}/comandas` | Alta de comanda. Recibe `{ glos?, items: [{ cart, cant, precio_visto?, … }] }`. El servidor calcula los precios de la cuenta, construye las filas de `rttmp` y devuelve `201 { ntmp, comanda }`. Con la misma `Idempotency-Key` y el mismo contenido, devuelve el resultado confirmado del intento original o `409 COMANDA_PENDIENTE` si aún es incierto. |
+| `POST /folios/{nfol}/cuentas/{ncta}/comandas` | Alta de comanda. Recibe `{ glos?, items: [{ cart, cant, precio_visto?, … }] }`. El servidor calcula los precios de la cuenta, construye las filas de `rttmp` y devuelve `201 { ntmp, comanda }`. Si el servicio rechaza la comanda (`COMANDA_RECHAZADA`) se borran las filas de esa transacción. `Idempotency-Key` (32 hexadecimales en minúscula) es obligatoria: sin ella responde `422`. Con la misma clave y el mismo contenido, devuelve el resultado confirmado del intento original o `409 COMANDA_PENDIENTE` si aún es incierto. La clave solo queda pendiente si el servicio falló después de invocarse (`502`); un rechazo (`COMANDA_RECHAZADA`) o cualquier error previo borra el intento y permite reintentar. Los intentos se eliminan a los 7 días. |
 | `GET /folios/{nfol}/cuentas/{ncta}/comandas/intento` | Consulta de solo lectura con la misma `Idempotency-Key`. Devuelve `registrada` (con `resultado`), `sin_confirmar` o `sin_registro`. |
+| `POST /folios/{nfol}/cuentas/{ncta}/comandas/intento/descartar` | Borra un intento `sin_confirmar` (misma `Idempotency-Key`) cuando el garzón comprobó que la comanda no está en la mesa. Devuelve `{ estado: "descartado" }` o `sin_registro`; si ya estaba registrada, `409 INTENTO_REGISTRADO`. |
 | `POST /comandas/{ntmp}/reintentar` | Ruta heredada deshabilitada. Para una solicitud válida devuelve `409 REINTENTO_NO_SEGURO`. |
 | `GET /folios/{nfol}/comandas` | Lista las comandas vigentes del folio. Recibe `mesa` en la consulta. Una mesa válida sin comandas devuelve `200` con `comandas`, `detalle` y `motivos` vacíos. |
 | `GET  /comandas/motivos-eliminacion` | `rtmtr` |
 | `POST /comandas/eliminar` | `f1000_eliminar_comanda_rt300a` (el backend valida la clave del autorizador) |
-| `POST /comandas/reimprimir` | `f1000_reimprimir_comanda_rt300a` (motivo y usuario autorizador, como en el PHP anterior). |
+| `POST /comandas/reimprimir` | `f1000_reimprimir_comanda_rt300a` (motivo, usuario autorizador y su clave). |
 
 La clave de idempotencia es una cadena de 32 dígitos hexadecimales en minúscula. El frontend la envía al registrar y verificar. El alta conserva compatibilidad con clientes que omiten la cabecera, cuyas solicitudes se procesan como envíos independientes.
 

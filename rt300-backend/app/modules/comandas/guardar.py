@@ -58,5 +58,7 @@ class GuardarComandaService:
             e.ntmp = ntmp  # type: ignore[attr-defined]
             raise
         if not r.ok:
+            with self._uow:
+                self._repo.borrar_transaccion(ntmp)
             raise DomainError(f"El servicio rechazó la comanda: {r.mensaje} (transacción {ntmp}).", "COMANDA_RECHAZADA")
         return {"ntmp": ntmp, "comanda": r.codigo}

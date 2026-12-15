@@ -32,7 +32,7 @@ def usuarios():
 
 @bp.post("/login")
 @limiter.limit(lambda: current_app.config["APP_CONFIG"].rate_limit_login_ip)       # por IP: subir si todo el personal sale por una sola IP
-@limiter.limit("10 per 10 minutes", key_func=_clave_por_usuario)
+@limiter.limit("10 per 10 minutes", key_func=_clave_por_usuario, deduct_when=lambda r: r.status_code == 401)
 def login():
     body = LoginIn.model_validate(request.get_json(silent=True) or {})
     try:

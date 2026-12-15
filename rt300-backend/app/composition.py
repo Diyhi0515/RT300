@@ -18,6 +18,7 @@ from .modules.clientes.repository import SqlClientesRepository
 from .modules.clientes.service import ClientesService
 from .modules.comandas.administrar import AdministrarComandasService
 from .modules.comandas.armar import ArmarComandaService
+from .modules.comandas.bloqueo_autorizador import BloqueoAutorizador
 from .modules.comandas.catalogo_menu import CatalogoDesdeMenu
 from .modules.comandas.guardar import GuardarComandaService
 from .modules.comandas.repository import SqlComandasRepository
@@ -94,7 +95,8 @@ def armar_comanda_service() -> ArmarComandaService:
 
 
 def administrar_comandas_service() -> AdministrarComandasService:
-    return AdministrarComandasService(SqlComandasRepository(get_db()), _uow(), _gateway())
+    bloqueo = BloqueoAutorizador(current_app.config["APP_CONFIG"].revocados_db)
+    return AdministrarComandasService(SqlComandasRepository(get_db()), _uow(), _gateway(), bloqueo)
 
 
 def cuentas_service() -> CuentasService:

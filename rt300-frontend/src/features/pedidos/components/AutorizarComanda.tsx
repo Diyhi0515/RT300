@@ -36,14 +36,14 @@ export function AutorizarComanda({
   const [cont, setCont] = useState('')
   const [motivo, setMotivo] = useState('')
 
-  const valido = uaut.trim().length > 0 && motivo !== '' && (!eliminar || cont.length > 0)
+  const valido = uaut.trim().length > 0 && motivo !== '' && cont.length > 0
 
   const enviar = (evento: FormEvent) => {
     evento.preventDefault()
     if (!valido || enviando) return
     alConfirmar({
       uaut: uaut.trim().toUpperCase(),
-      cont: eliminar ? cont : '',
+      cont,
       mtvo: Number(motivo),
     })
   }
@@ -105,21 +105,19 @@ export function AutorizarComanda({
           />
         </label>
 
-        {eliminar && (
-          <label className="block space-y-1.5">
-            <span className="text-xs font-bold text-muted">Clave del autorizador</span>
-            <input
-              type="password"
-              value={cont}
-              onChange={(e) => setCont(e.target.value)}
-              maxLength={64}
-              autoComplete="new-password"
-              spellCheck={false}
-              className={campo}
-              required
-            />
-          </label>
-        )}
+        <label className="block space-y-1.5">
+          <span className="text-xs font-bold text-muted">Clave del autorizador</span>
+          <input
+            type="password"
+            value={cont}
+            onChange={(e) => setCont(e.target.value)}
+            maxLength={64}
+            autoComplete="new-password"
+            spellCheck={false}
+            className={campo}
+            required
+          />
+        </label>
 
         <div className="grid grid-cols-2 gap-2">
           <button

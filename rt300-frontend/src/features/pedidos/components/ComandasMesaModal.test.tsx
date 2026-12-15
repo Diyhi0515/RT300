@@ -59,7 +59,8 @@ describe('ComandasMesaModal', () => {
 
     await usuario.selectOptions(await screen.findByLabelText('Motivo'), '2')
     await usuario.type(screen.getByLabelText('Usuario autorizador'), 'sup1')
-    expect(screen.queryByLabelText('Clave del autorizador')).toBeNull()
+    expect(screen.getAllByRole('button', { name: 'Reimprimir' }).at(-1)).toBeDisabled()
+    await usuario.type(screen.getByLabelText('Clave del autorizador'), 'secreta')
     await usuario.click(screen.getAllByRole('button', { name: 'Reimprimir' }).at(-1)!)
 
     await waitFor(() => expect(cuerpo).not.toBeNull())
@@ -67,6 +68,7 @@ describe('ComandasMesaModal', () => {
       nfol: 500,
       mesa: 'HPB02',
       uaut: 'SUP1',
+      cont: 'secreta',
       mtvo: 2,
       items: [{ ncom: 1001, item: 2 }],
     })

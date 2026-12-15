@@ -196,7 +196,7 @@ En mockup, el modal de bloqueo muestra el botón "Reiniciar bloqueos (solo mocku
 docker compose up -d db backend
 ```
 
-2. Comprobar que responde: `http://localhost:5000/api/v1/health` debe devolver `{"db": true, "status": "ok"}`.
+2. Comprobar que responde: `http://localhost:5000/api/v1/health` debe devolver `{"datos": true, "db": true, "status": "ok"}`.
 3. Levantar el front (`npm run dev`). En desarrollo el cliente llama a `/api/v1` y el proxy de Vite (`vite.config.ts`) lo reenvía a `http://localhost:5000`, así que no hace falta configurar CORS.
 4. Variables opcionales: `VITE_API_URL` cambia la dirección del backend (por ejemplo `http://localhost:5000/api/v1`, como hace `docker-compose.yml`). En ese caso el origen del front debe estar en `CORS_ORIGINS` del backend.
 

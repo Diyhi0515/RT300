@@ -13,6 +13,7 @@ class RepoComandas:
     def __init__(self, cuenta_abierta=True, autorizador=None):
         self._abierta, self._aut = cuenta_abierta, autorizador
         self.tmp: list[tuple[int, int, list]] = []
+        self.borradas: list[int] = []
 
     local = 2   # mismo local que GARZON
 
@@ -20,6 +21,7 @@ class RepoComandas:
     def cuenta_abierta(self, f, c): return self._abierta
     def siguiente_transaccion(self): return 9001
     def insertar_rttmp(self, ntra, tipo, filas): self.tmp.append((ntra, tipo, filas))
+    def borrar_transaccion(self, ntra): self.borradas.append(ntra)
     def autorizador(self, u): return self._aut
     def mesa_del_folio_abierto(self, n): return "M1"
     def motivos_eliminacion(self): return [{"codigo": 1, "descripcion": "ERROR"}]
@@ -61,9 +63,18 @@ def test_si_el_gateway_cae_rttmp_queda_guardada_y_el_error_trae_ntmp():
 
 def test_gateway_que_rechaza():
     gw = GatewayProgramable(ResultadoGateway(False, None, "impresora apagada"))
+    repo = RepoComandas()
     with pytest.raises(DomainError) as e:
-        GuardarComandaService(RepoComandas(), FakeUow(), gw).guardar(GARZON, comanda())
+        GuardarComandaService(repo, FakeUow(), gw).guardar(GARZON, comanda())
     assert e.value.code == "COMANDA_RECHAZADA"
+    assert repo.borradas == [9001]
+
+
+def test_gateway_caido_no_borra_la_transaccion():
+    repo = RepoComandas()
+    with pytest.raises(GatewayError):
+        GuardarComandaService(repo, FakeUow(), GatewayProgramable(falla=True)).guardar(GARZON, comanda())
+    assert repo.borradas == []
 
 
 def test_reintentar_no_reinserta_rttmp():
@@ -124,7 +135,8 @@ def test_la_mesa_debe_ser_la_del_folio():
 
 def test_reimprimir_tambien_exige_items_vigentes_del_folio():
     repo = RepoComandas(autorizador=Autorizador("SUP", "314580", False))
-    b = ReimprimirComandaIn.model_validate({"nfol": 1, "mesa": "M1", "uaut": "sup", "mtvo": 1, "items": [{"ncom": 999, "item": 1}]})
+    b = ReimprimirComandaIn.model_validate({"nfol": 1, "mesa": "M1", "uaut": "sup", "cont": "123456", "mtvo": 1,
+                                           "items": [{"ncom": 999, "item": 1}]})
     with pytest.raises(ValidationFailed):
         AdministrarComandasService(repo, FakeUow(), GatewayProgramable()).reimprimir(GARZON, b)
     assert repo.tmp == []

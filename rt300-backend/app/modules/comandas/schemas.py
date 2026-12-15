@@ -158,6 +158,7 @@ class ReimprimirComandaIn(_Base):
     nfol: int
     mesa: str
     uaut: str = Field(min_length=1, max_length=30)
+    cont: str = Field(min_length=1, max_length=64)
     mtvo: int
     items: list[ItemComandaRef] = Field(min_length=1, max_length=300)
 

@@ -394,8 +394,10 @@ def test_registra_comanda_con_extra_en_subseccion_cero(cliente, sesion, monkeypa
         guardar = GuardarComandaService(repo, SqlUnitOfWork(db), FakeGateway())
         servicio = ArmarComandaService(repo, CatalogoDesdeMenu(MenuService(MenuPrueba())), guardar)
         monkeypatch.setattr("app.modules.comandas.routes.armar_comanda_service", lambda: servicio)
+        monkeypatch.setattr("app.modules.comandas.routes.enviar_una_vez", lambda *args: args[-1]())
         acceso = sesion.get_json()["access_token"]
-        respuesta = cliente.post("/api/v1/folios/10/cuentas/1/comandas", headers={"Authorization": f"Bearer {acceso}"},
+        cabeceras = {"Authorization": f"Bearer {acceso}", "Idempotency-Key": "c" * 32}
+        respuesta = cliente.post("/api/v1/folios/10/cuentas/1/comandas", headers=cabeceras,
                                  json={"items": [{"cart": "P1", "cant": 1, "extras": [{"cart": "E1", "cant": 2}]}]})
         assert respuesta.status_code == 201
         assert respuesta.get_json()["ntmp"] == 42
