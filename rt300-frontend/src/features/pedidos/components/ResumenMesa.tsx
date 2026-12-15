@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import {
   BadgeCheck,
   ClipboardList,
-  DoorOpen,
   LayoutList,
   Pencil,
   Plus,
@@ -19,7 +18,6 @@ import {
   useActualizarCuenta,
   useCompactarCuentas,
   useEliminarCuentas,
-  useHabilitarMesa,
   useImprimirCuenta,
   useModificarMesa,
   useModoImpresion,
@@ -28,7 +26,6 @@ import { usePedidos } from '../store'
 import type { DatosCuenta, MesaDetalle } from '../types'
 import { MAXIMO_COMENSALES, MAXIMO_CUENTAS } from '../limites'
 import { ComandasMesaModal } from './ComandasMesaModal'
-import { ConfirmarAccion } from './ConfirmarAccion'
 import { VistaImpresionCuenta } from './VistaImpresionCuenta'
 import { Contador } from './Contador'
 import { TodasLasCuentas } from './TodasLasCuentas'
@@ -43,10 +40,10 @@ const accion =
   'flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-club-pc/40 bg-surface px-3 text-sm font-semibold transition hover:border-club-pc/80 hover:bg-primary/5 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 short:h-10'
 
 const baldosa =
-  'group flex min-h-[4.75rem] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-club-pc/40 bg-surface px-2 py-2.5 text-center text-xs font-bold leading-tight transition hover:-translate-y-0.5 hover:border-club-pc/80 hover:bg-club-pc/5 hover:shadow-md active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 disabled:hover:bg-surface disabled:hover:shadow-none short:min-h-0 short:flex-row short:justify-start short:gap-2 short:px-3 short:py-2 short:text-sm'
+  'group flex min-h-[4.75rem] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-club-pc/40 bg-surface px-2 py-2.5 text-center text-xs font-bold leading-tight max-lg:portrait:min-h-0 max-lg:portrait:flex-row max-lg:portrait:justify-start max-lg:portrait:gap-2 max-lg:portrait:rounded-xl max-lg:portrait:px-2.5 max-lg:portrait:py-1.5 max-lg:portrait:text-left max-lg:portrait:text-[11px] transition hover:-translate-y-0.5 hover:border-club-pc/80 hover:bg-club-pc/5 hover:shadow-md active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 disabled:hover:bg-surface disabled:hover:shadow-none short:min-h-0 short:flex-row short:justify-start short:gap-2 short:px-3 short:py-2 short:text-sm'
 
 const iconoBaldosa =
-  'grid size-8 shrink-0 place-items-center rounded-lg bg-club-pc/10 text-club-primary transition group-hover:bg-club-pc group-hover:text-white group-disabled:group-hover:bg-club-pc/10 group-disabled:group-hover:text-club-primary short:size-7'
+  'grid size-8 max-lg:portrait:size-6 shrink-0 place-items-center rounded-lg bg-club-pc/10 text-club-primary transition group-hover:bg-club-pc group-hover:text-white group-disabled:group-hover:bg-club-pc/10 group-disabled:group-hover:text-club-primary short:size-7'
 
 const foliosOrdenados = new Set<number>()
 
@@ -57,7 +54,6 @@ export function ResumenMesa({ mesa }: ResumenMesaProps) {
   const actualizar = useActualizarCuenta()
   const eliminar = useEliminarCuentas()
   const compactar = useCompactarCuentas()
-  const habilitar = useHabilitarMesa()
   const imprimir = useImprimirCuenta()
   const modoImpresion = useModoImpresion()
   const [vistaImpresa, setVistaImpresa] = useState(false)
@@ -65,14 +61,12 @@ export function ResumenMesa({ mesa }: ResumenMesaProps) {
   const [editando, setEditando] = useState(false)
   const [verTodas, setVerTodas] = useState(false)
   const [verComandas, setVerComandas] = useState(false)
-  const [confirmando, setConfirmando] = useState<'liberar' | null>(null)
   const [comensales, setComensales] = useState(mesa.comensales)
   const [cuentas, setCuentas] = useState(mesa.cuentas.length)
 
   const cuenta = mesa.cuentas.find((c) => c.numero === cuentaActiva) ?? mesa.cuentas[0]
   const numeroActivo = cuenta?.numero
-  const trabajando =
-    modificar.isPending || actualizar.isPending || habilitar.isPending || eliminar.isPending
+  const trabajando = modificar.isPending || actualizar.isPending || eliminar.isPending
 
   const hayHuecos = [...mesa.cuentas]
     .sort((a, b) => a.numero - b.numero)
@@ -194,17 +188,6 @@ export function ResumenMesa({ mesa }: ResumenMesaProps) {
     notificar.exito(`Se envió a imprimir la cuenta ${cuenta.numero}.`, `Mesa ${mesa.codigo}`)
   }
 
-  const habilitarMesa = async () => {
-    try {
-      await habilitar.mutateAsync({ mesa: mesa.codigo, folio: mesa.folio })
-    } catch {
-      return
-    }
-    abrirCuenta(null)
-    vibrar('exito')
-    notificar.exito('La mesa quedó libre.', `Mesa ${mesa.codigo} habilitada`)
-  }
-
   return (
     <div className="flex flex-1 flex-col gap-4 px-5 pb-4 pt-5 short:gap-2.5 short:p-3">
       {editando ? (
@@ -279,61 +262,6 @@ export function ResumenMesa({ mesa }: ResumenMesaProps) {
               )}
             </div>
           )}
-          <div
-            role="tablist"
-            aria-label="Cuentas de la mesa"
-            className="-mx-5 -my-1.5 flex gap-2 overflow-x-auto px-5 py-2 [scrollbar-width:none] short:-mx-3 short:px-3 [&::-webkit-scrollbar]:hidden"
-          >
-            {mesa.cuentas.map((c) => {
-              const activa = c.numero === numeroActivo
-              const enUso = estadoCuenta(c) === 'consumo'
-              return (
-                <button
-                  key={c.numero}
-                  id={`cta-${c.numero}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={activa}
-                  onClick={() => {
-                    abrirCuenta(c.numero)
-                  }}
-                  className={`inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 text-sm font-bold tabular-nums transition duration-200 active:scale-95 ${
-                    activa
-                      ? 'bg-gradient-to-r from-club-pc to-club-tertiary text-white shadow-[0_4px_12px_rgba(43,83,184,.35)]'
-                      : enUso
-                        ? 'border-2 border-success/60 bg-success/15 text-fg hover:border-success'
-                        : 'border-2 border-club-pc/40 bg-club-pc/10 text-fg hover:border-club-pc/80'
-                  }`}
-                >
-                  {c.liquidada && <BadgeCheck className="size-4 text-emerald-400" aria-hidden />}
-                  Cta {c.numero}
-                  <span
-                    className={
-                      activa
-                        ? 'text-white/80'
-                        : enUso
-                          ? 'text-emerald-700 dark:text-emerald-300'
-                          : 'text-muted'
-                    }
-                  >
-                    · Bs {Math.round(totalCuenta(c))}
-                  </span>
-                </button>
-              )
-            })}
-            {puedeAgregar && (
-              <button
-                type="button"
-                aria-label="Agregar cuenta"
-                disabled={trabajando}
-                onClick={() => void agregarCuenta()}
-                className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl border-2 border-dashed border-club-pc/60 text-club-primary transition hover:bg-club-pc/10 active:scale-90 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <Plus className="size-4" />
-              </button>
-            )}
-          </div>
-
           {cuenta && (
             <>
               <div className="flex min-h-[9rem] flex-col overflow-hidden rounded-2xl border-2 border-primary/70 md:flex-1">
@@ -387,20 +315,77 @@ export function ResumenMesa({ mesa }: ResumenMesaProps) {
                   onClick={() =>
                     navigate(`/pedidos/comanda/${encodeURIComponent(mesa.codigo)}/${cuenta.numero}`)
                   }
-                  className="shrink-0 cursor-pointer whitespace-nowrap rounded-2xl bg-gradient-to-r from-club-pc to-club-tertiary px-4 text-sm font-bold text-white md:max-lg:px-3 shadow-[0_10px_24px_rgba(43,83,184,.35)] transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
+                  className="shrink-0 cursor-pointer whitespace-nowrap rounded-2xl bg-gradient-to-r from-club-pc to-club-tertiary px-4 text-sm font-bold text-white max-sm:rounded-xl max-sm:px-2.5 max-sm:text-[11px] md:max-lg:px-3 shadow-[0_10px_24px_rgba(43,83,184,.35)] transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
                 >
                   Nueva comanda
                 </button>
-                <div className="relative min-w-0 flex-1 overflow-hidden rounded-2xl bg-gradient-to-br from-club-pc to-club-tertiary p-4 text-white md:max-lg:p-3 shadow-[0_14px_30px_rgba(43,83,184,.4)] short:px-3 short:py-2">
+                <div className="relative min-w-0 flex-1 overflow-hidden rounded-2xl bg-gradient-to-br from-club-pc to-club-tertiary p-4 text-white max-sm:rounded-xl max-sm:px-2.5 max-sm:py-1.5 md:max-lg:p-3 shadow-[0_14px_30px_rgba(43,83,184,.4)] short:px-3 short:py-2">
                   <div className="relative flex items-center justify-between gap-3">
-                    <p className="text-sm short:text-xs font-extrabold uppercase tracking-wider text-white">
+                    <p className="text-sm short:text-xs max-sm:text-[10px] md:max-lg:text-[11px] font-extrabold uppercase tracking-wider text-white">
                       Total
                     </p>
-                    <strong className="text-3xl font-extrabold leading-none tracking-tight tabular-nums md:max-lg:text-2xl short:text-xl">
+                    <strong className="text-3xl font-extrabold leading-none tracking-tight tabular-nums max-sm:text-lg md:max-lg:text-lg short:text-xl">
                       {formatoMoneda(totalActiva)}
                     </strong>
                   </div>
                 </div>
+              </div>
+
+              <div
+                role="tablist"
+                aria-label="Cuentas de la mesa"
+                className="-mx-5 -my-1.5 flex gap-2 overflow-x-auto px-5 py-2 [scrollbar-width:none] short:-mx-3 short:px-3 [&::-webkit-scrollbar]:hidden"
+              >
+                {mesa.cuentas.map((c) => {
+                  const activa = c.numero === numeroActivo
+                  const enUso = estadoCuenta(c) === 'consumo'
+                  return (
+                    <button
+                      key={c.numero}
+                      id={`cta-${c.numero}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={activa}
+                      onClick={() => {
+                        abrirCuenta(c.numero)
+                      }}
+                      className={`inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 text-sm font-bold tabular-nums transition duration-200 active:scale-95 ${
+                        activa
+                          ? 'bg-gradient-to-r from-club-pc to-club-tertiary text-white shadow-[0_4px_12px_rgba(43,83,184,.35)]'
+                          : enUso
+                            ? 'border-2 border-success/60 bg-success/15 text-fg hover:border-success'
+                            : 'border-2 border-club-pc/40 bg-club-pc/10 text-fg hover:border-club-pc/80'
+                      }`}
+                    >
+                      {c.liquidada && (
+                        <BadgeCheck className="size-4 text-emerald-400" aria-hidden />
+                      )}
+                      Cta {c.numero}
+                      <span
+                        className={
+                          activa
+                            ? 'text-white/80'
+                            : enUso
+                              ? 'text-emerald-700 dark:text-emerald-300'
+                              : 'text-muted'
+                        }
+                      >
+                        · Bs {Math.round(totalCuenta(c))}
+                      </span>
+                    </button>
+                  )
+                })}
+                {puedeAgregar && (
+                  <button
+                    type="button"
+                    aria-label="Agregar cuenta"
+                    disabled={trabajando}
+                    onClick={() => void agregarCuenta()}
+                    className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl border-2 border-dashed border-club-pc/60 text-club-primary transition hover:bg-club-pc/10 active:scale-90 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <Plus className="size-4" />
+                  </button>
+                )}
               </div>
 
               <div className="grid gap-2">
@@ -448,14 +433,6 @@ export function ResumenMesa({ mesa }: ResumenMesaProps) {
                     Comandas de la mesa
                   </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setConfirmando('liberar')}
-                  className="mt-1 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-danger/40 bg-danger/5 text-sm font-bold text-danger transition hover:border-danger hover:bg-danger/10 active:scale-[0.98] short:h-10"
-                >
-                  <DoorOpen className="size-4" aria-hidden />
-                  Habilitar mesa
-                </button>
               </div>
             </>
           )}
@@ -472,18 +449,6 @@ export function ResumenMesa({ mesa }: ResumenMesaProps) {
       {vistaImpresa && cuenta && (
         <VistaImpresionCuenta mesa={mesa} cuenta={cuenta} alCerrar={() => setVistaImpresa(false)} />
       )}
-      <ConfirmarAccion
-        abierto={confirmando === 'liberar'}
-        peligro
-        titulo="Habilitar la mesa"
-        mensaje={`Se cerrará la mesa ${mesa.codigo} y quedará libre. Solo se puede si no tiene comandas.`}
-        textoConfirmar="Habilitar"
-        alCancelar={() => setConfirmando(null)}
-        alConfirmar={() => {
-          setConfirmando(null)
-          void habilitarMesa()
-        }}
-      />
     </div>
   )
 }

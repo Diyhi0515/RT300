@@ -1,4 +1,6 @@
+import { useRef, type PointerEvent } from 'react'
 import { Armchair, ReceiptText, Users } from 'lucide-react'
+import { vibrar } from '@/lib/vibrar'
 import { formatoMonedaEntera } from '@/features/salon/formato'
 import { totalMesa } from '../calculos'
 import type { EstadoMesaPlano, MesaPlano } from '../types'
@@ -8,7 +10,11 @@ interface MesaTarjetaProps {
   seleccionada: boolean
   indice: number
   alElegir: (codigo: string) => void
+  alMarcar?: (codigo: string) => void
 }
+
+const ESPERA_PULSACION_LARGA_MS = 450
+const MOVIMIENTO_MAXIMO_PX = 10
 
 const ESTILO: Record<
   EstadoMesaPlano,
@@ -28,14 +34,58 @@ const ESTILO: Record<
   },
 }
 
-export function MesaTarjeta({ mesa, seleccionada, indice, alElegir }: MesaTarjetaProps) {
+export function MesaTarjeta({ mesa, seleccionada, indice, alElegir, alMarcar }: MesaTarjetaProps) {
   const estilo = ESTILO[mesa.estado]
   const ocupada = mesa.estado === 'ocupada'
+  const temporizador = useRef<number | null>(null)
+  const inicio = useRef<{ x: number; y: number } | null>(null)
+  const pulsacionLarga = useRef(false)
+
+  const cancelarEspera = () => {
+    if (temporizador.current !== null) window.clearTimeout(temporizador.current)
+    temporizador.current = null
+    inicio.current = null
+  }
+
+  const empezarEspera = (e: PointerEvent<HTMLButtonElement>) => {
+    if (!alMarcar || (e.pointerType === 'mouse' && e.button !== 0)) return
+    pulsacionLarga.current = false
+    inicio.current = { x: e.clientX, y: e.clientY }
+    temporizador.current = window.setTimeout(() => {
+      temporizador.current = null
+      pulsacionLarga.current = true
+      vibrar('toque')
+      alMarcar(mesa.codigo)
+    }, ESPERA_PULSACION_LARGA_MS)
+  }
+
+  const vigilarMovimiento = (e: PointerEvent<HTMLButtonElement>) => {
+    if (!inicio.current) return
+    const dx = e.clientX - inicio.current.x
+    const dy = e.clientY - inicio.current.y
+    if (Math.hypot(dx, dy) > MOVIMIENTO_MAXIMO_PX) cancelarEspera()
+  }
+
+  const alPulsar = () => {
+    if (pulsacionLarga.current) {
+      pulsacionLarga.current = false
+      return
+    }
+    alElegir(mesa.codigo)
+  }
 
   return (
     <button
       type="button"
-      onClick={() => alElegir(mesa.codigo)}
+      onClick={alPulsar}
+      onPointerDown={empezarEspera}
+      onPointerMove={vigilarMovimiento}
+      onPointerUp={cancelarEspera}
+      onPointerLeave={cancelarEspera}
+      onPointerCancel={cancelarEspera}
+      onContextMenu={(e) => {
+        if (alMarcar) e.preventDefault()
+      }}
       aria-pressed={seleccionada}
       aria-label={`Mesa ${mesa.codigo}, ${estilo.etiqueta}, ${mesa.capacidad} sillas`}
       style={{ animationDelay: `${Math.min(indice, 8) * 15}ms` }}

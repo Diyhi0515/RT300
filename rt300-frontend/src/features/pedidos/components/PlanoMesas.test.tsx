@@ -1,13 +1,29 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HttpResponse, http as rutaHttp } from 'msw'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSesion } from '@/features/auth'
 import parametros from '@/test/fixtures/parametros.json'
 import { renderConProveedores } from '@/test/render'
 import { servidor } from '@/test/servidor'
 import { usePedidos } from '../store'
 import { PlanoMesas } from './PlanoMesas'
+
+// jsdom no implementa matchMedia ni ResizeObserver, que usa la fila de filtros.
+vi.hoisted(() => {
+  window.matchMedia ??= (consulta: string) =>
+    ({
+      matches: false,
+      media: consulta,
+      addEventListener() {},
+      removeEventListener() {},
+    }) as unknown as MediaQueryList
+  window.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+})
 
 const mesa = (codigo: string, folio: number) => ({
   mesa: codigo,

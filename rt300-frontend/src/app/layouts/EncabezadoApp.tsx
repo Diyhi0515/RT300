@@ -9,9 +9,14 @@ import { MenuUsuario } from './MenuUsuario'
 interface EncabezadoAppProps {
   perfilAbierto: boolean
   alCambiarPerfil: (abierto: boolean) => void
+  anchoMaximo?: string
 }
 
-export function EncabezadoApp({ perfilAbierto, alCambiarPerfil }: EncabezadoAppProps) {
+export function EncabezadoApp({
+  perfilAbierto,
+  alCambiarPerfil,
+  anchoMaximo = 'max-w-6xl',
+}: EncabezadoAppProps) {
   const perfil = useSesion((s) => s.perfil)
   const negocio = useNombreNegocio().data
   const { pathname } = useLocation()
@@ -31,7 +36,7 @@ export function EncabezadoApp({ perfilAbierto, alCambiarPerfil }: EncabezadoAppP
         <div className="rejilla-fondo absolute inset-0 opacity-[0.06]" />
       </div>
 
-      <div className="px-safe relative mx-auto max-w-6xl">
+      <div className={`px-safe relative mx-auto ${anchoMaximo}`}>
         <div className="flex h-16 items-center justify-between gap-3 sm:h-[72px] short:h-14">
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
             <img

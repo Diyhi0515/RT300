@@ -115,7 +115,7 @@ export function TodasLasCuentas({
   }
 
   return (
-    <section aria-label="Todas las cuentas" className="space-y-3 short:space-y-2">
+    <section aria-label="Todas las cuentas" className="-mt-3 space-y-3 short:space-y-2">
       <div className="flex items-center justify-between gap-2">
         <h4 className="flex items-center gap-2 text-sm font-bold">
           Todas las cuentas
@@ -134,7 +134,7 @@ export function TodasLasCuentas({
       </div>
 
       {modoVarias ? (
-        <div className="flex items-center justify-between gap-2">
+        <div className="-mt-3 flex items-center justify-between gap-2">
           <p className="text-xs font-semibold text-danger">
             {elegidas.length === 0
               ? 'Toca las cuentas vacías que quieras eliminar.'
@@ -151,7 +151,7 @@ export function TodasLasCuentas({
           </button>
         </div>
       ) : (
-        <div className="flex items-center justify-between gap-2">
+        <div className="-mt-3 flex items-center justify-between gap-2">
           <p className="text-xs text-muted">
             Toca una cuenta y usa Seleccionar para ver su detalle.
           </p>

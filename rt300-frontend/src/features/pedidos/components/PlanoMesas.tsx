@@ -1,20 +1,27 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { LayoutGrid, Map as IconoPlano, MousePointerClick, Rows3 } from 'lucide-react'
+import type { Ref } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { DoorOpen, LayoutGrid, Map as IconoPlano, MousePointerClick, Rows3 } from 'lucide-react'
 import { LayoutGroup, MotionConfig } from 'motion/react'
 import { useSesion } from '@/features/auth'
+import { vibrar } from '@/lib/vibrar'
+import { notificar } from '@/shared/avisos/almacen'
 import { resumenMesas } from '../calculos'
-import { useAreaActual, useMesas } from '../hooks'
+import { useAreaActual, useHabilitarMesa, useMesas } from '../hooks'
 import { usePedidos } from '../store'
+import { ConfirmarAccion } from './ConfirmarAccion'
 import { DesplegableArea } from './DesplegableArea'
 import { estilosMesa, ordenEstados } from './estilosMesa'
 import { MesaPlano } from './MesaPlano'
 import { MesaTarjeta } from './MesaTarjeta'
+import { useMediaQuery } from '@/shared/hooks/useMediaQuery'
 import { CargadorDiferido } from '@/shared/ui/Cargador'
 import { MarcoPanel } from '@/shared/ui/MarcoPanel'
 
 type Vista = 'tarjetas' | 'plano'
 type Filtro = 'todos' | 'libre' | 'ocupada' | 'seleccion'
 
+const ANCHO_FILA_FILTROS_PX = 580
+const SEPARACION_PX = 6
 const CLAVE_VISTA = 'rt300-vista-mesas'
 
 const leerVista = (): Vista => {
@@ -45,10 +52,45 @@ export const PlanoMesas = memo(function PlanoMesas({ alDesplazar }: PlanoMesasPr
   const areaId = area?.id ?? ''
   const seleccionada = usePedidos((s) => s.seleccionada)
   const seleccionar = usePedidos((s) => s.seleccionar)
+  const marcar = usePedidos((s) => s.marcar)
   const perfil = useSesion((s) => s.perfil)
   const [vista, setVista] = useState<Vista>(leerVista)
   const [filtro, setFiltro] = useState<Filtro>('todos')
+  const [confirmandoHabilitar, setConfirmandoHabilitar] = useState(false)
+  const habilitar = useHabilitarMesa()
   const grupoFiltros = useRef<HTMLDivElement>(null)
+  const seccion = useRef<HTMLElement>(null)
+  const grupoVista = useRef<HTMLDivElement>(null)
+  const botonArriba = useRef<HTMLButtonElement>(null)
+  const [estrecho, setEstrecho] = useState(false)
+  const horizontal = useMediaQuery('(orientation: landscape)')
+  const habilitarArriba = horizontal && estrecho
+
+  const alinearHabilitar = useCallback(() => {
+    const boton = botonArriba.current
+    const vista = grupoVista.current
+    const seleccion = grupoFiltros.current?.querySelector('[data-seleccion]')
+    if (!boton || !vista || !seleccion) return
+    const margen =
+      seleccion.getBoundingClientRect().left - vista.getBoundingClientRect().right - SEPARACION_PX
+    boton.style.marginLeft = `${Math.max(0, Math.round(margen))}px`
+  }, [])
+
+  useEffect(() => {
+    const el = seccion.current
+    if (!el) return
+    const observador = new ResizeObserver(([entrada]) => {
+      setEstrecho(entrada.contentRect.width < ANCHO_FILA_FILTROS_PX)
+      alinearHabilitar()
+    })
+    observador.observe(el)
+    if (grupoFiltros.current) observador.observe(grupoFiltros.current)
+    return () => observador.disconnect()
+  }, [alinearHabilitar])
+
+  useEffect(() => {
+    if (habilitarArriba) alinearHabilitar()
+  }, [habilitarArriba, alinearHabilitar, mesas, filtro, seleccionada])
 
   useEffect(() => {
     grupoFiltros.current
@@ -59,6 +101,30 @@ export const PlanoMesas = memo(function PlanoMesas({ alDesplazar }: PlanoMesasPr
   const delArea = useMemo(() => mesas.filter((m) => m.areaId === areaId), [mesas, areaId])
   const conteo = resumenMesas(delArea).conteo
   const seleccionadaEnArea = delArea.some((m) => m.codigo === seleccionada)
+  const mesaElegida = delArea.find((m) => m.codigo === seleccionada)
+  const puedeHabilitar = mesaElegida?.estado === 'ocupada'
+  const habilitarElegida = async () => {
+    if (!mesaElegida) return
+    try {
+      await habilitar.mutateAsync({ mesa: mesaElegida.codigo, folio: mesaElegida.folio })
+    } catch {
+      return
+    }
+    vibrar('exito')
+    notificar.exito('La mesa quedó libre.', `Mesa ${mesaElegida.codigo} habilitada`)
+  }
+  const botonHabilitar = (clase: string, ref?: Ref<HTMLButtonElement>) => (
+    <button
+      ref={ref}
+      type="button"
+      disabled={!puedeHabilitar || habilitar.isPending}
+      onClick={() => setConfirmandoHabilitar(true)}
+      className={`${chip} border-danger/40 bg-danger/5 text-danger hover:border-danger disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:brightness-100 ${clase}`}
+    >
+      <DoorOpen className="size-3.5" aria-hidden />
+      Habilitar mesa
+    </button>
+  )
   const visibles = useMemo(() => {
     if (filtro === 'todos') return delArea
     if (filtro === 'seleccion') return delArea.filter((m) => m.codigo === seleccionada)
@@ -77,6 +143,7 @@ export const PlanoMesas = memo(function PlanoMesas({ alDesplazar }: PlanoMesasPr
   return (
     <MotionConfig reducedMotion="user">
       <section
+        ref={seccion}
         aria-label={`Mesas de ${area?.nombre ?? 'el área'}`}
         className="@container relative overflow-hidden rounded-3xl bg-surface shadow-[0_12px_32px_rgba(1,21,38,.06)] md:flex md:min-h-0 md:flex-1 md:flex-col"
       >
@@ -93,33 +160,46 @@ export const PlanoMesas = memo(function PlanoMesas({ alDesplazar }: PlanoMesasPr
             <div className="flex min-w-0 flex-wrap items-center gap-2.5">
               <DesplegableArea local={perfil?.local ?? 'Local'} />
             </div>
-            <div
-              role="group"
-              aria-label="Vista de las mesas"
-              className="flex rounded-xl border border-line bg-bg p-1"
-            >
-              {VISTAS.map(({ valor, etiqueta, icono: Icono }) => {
-                const activa = vista === valor
-                return (
-                  <button
-                    key={valor}
-                    type="button"
-                    aria-pressed={activa}
-                    onClick={() => cambiarVista(valor)}
-                    className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold transition active:scale-95 ${
-                      activa
-                        ? 'bg-primary text-white shadow-md shadow-primary/30'
-                        : 'text-muted hover:text-fg'
-                    }`}
-                  >
-                    <Icono className="size-3.5" />
-                    {etiqueta}
-                  </button>
-                )
-              })}
+            <div className="flex items-center gap-1.5">
+              <div
+                role="group"
+                ref={grupoVista}
+                aria-label="Vista de las mesas"
+                className="flex rounded-xl border border-line bg-bg p-1"
+              >
+                {VISTAS.map(({ valor, etiqueta, icono: Icono }) => {
+                  const activa = vista === valor
+                  return (
+                    <button
+                      key={valor}
+                      type="button"
+                      aria-pressed={activa}
+                      onClick={() => cambiarVista(valor)}
+                      className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold transition active:scale-95 ${
+                        activa
+                          ? 'bg-primary text-white shadow-md shadow-primary/30'
+                          : 'text-muted hover:text-fg'
+                      }`}
+                    >
+                      <Icono className="size-3.5" />
+                      {etiqueta}
+                    </button>
+                  )
+                })}
+              </div>
+              {habilitarArriba && botonHabilitar('', botonArriba)}
             </div>
           </div>
-          <div ref={grupoFiltros} role="group" aria-label="Filtrar mesas" className="flex flex-wrap gap-1.5 landscape:flex-nowrap landscape:-m-1 landscape:overflow-x-auto landscape:p-1landscape:[scrollbar-width:none] landscape:[&>button]:shrink-0 landscape:[&>button]:whitespace-nowrap [&::-webkit-scrollbar]:hidden">
+          <div
+            ref={grupoFiltros}
+            role="group"
+            aria-label="Filtrar mesas"
+            className={`flex flex-wrap gap-1.5 [&::-webkit-scrollbar]:hidden ${
+              habilitarArriba
+                ? ''
+                : 'landscape:flex-nowrap landscape:-m-1 landscape:overflow-x-auto landscape:p-1 landscape:[scrollbar-width:none] landscape:[&>button]:shrink-0 landscape:[&>button]:whitespace-nowrap'
+            }`}
+          >
             <button
               type="button"
               aria-pressed={filtro === 'todos'}
@@ -148,6 +228,7 @@ export const PlanoMesas = memo(function PlanoMesas({ alDesplazar }: PlanoMesasPr
             })}
             <button
               type="button"
+              data-seleccion
               aria-pressed={filtro === 'seleccion'}
               onClick={() => setFiltro('seleccion')}
               className={`${chip} border-primary ${filtro === 'seleccion' ? `${activo} bg-primary text-white` : 'bg-primary/10 text-primary'}`}
@@ -155,9 +236,12 @@ export const PlanoMesas = memo(function PlanoMesas({ alDesplazar }: PlanoMesasPr
               <MousePointerClick className="size-3.5" aria-hidden />
               Selección
               {seleccionada && seleccionadaEnArea && (
-                <span className="tabular-nums opacity-80">({seleccionada})</span>
+                <span className="tabular-nums opacity-80">
+                  ({seleccionada.match(/\d+$/)?.[0] ?? seleccionada})
+                </span>
               )}
             </button>
+            {!habilitarArriba && botonHabilitar('ml-auto')}
           </div>
         </header>
 
@@ -212,6 +296,7 @@ export const PlanoMesas = memo(function PlanoMesas({ alDesplazar }: PlanoMesasPr
                   indice={i}
                   seleccionada={mesa.codigo === seleccionada}
                   alElegir={seleccionar}
+                  alMarcar={marcar}
                 />
               ))}
             </div>
@@ -234,6 +319,18 @@ export const PlanoMesas = memo(function PlanoMesas({ alDesplazar }: PlanoMesasPr
             </LayoutGroup>
           )}
         </div>
+        <ConfirmarAccion
+          abierto={confirmandoHabilitar}
+          peligro
+          titulo="Habilitar la mesa"
+          mensaje={`Se cerrará la mesa ${mesaElegida?.codigo ?? ''} y quedará libre. Solo se puede si no tiene comandas.`}
+          textoConfirmar="Habilitar"
+          alCancelar={() => setConfirmandoHabilitar(false)}
+          alConfirmar={() => {
+            setConfirmandoHabilitar(false)
+            void habilitarElegida()
+          }}
+        />
       </section>
     </MotionConfig>
   )

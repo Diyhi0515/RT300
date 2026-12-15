@@ -13,7 +13,9 @@ const ALTO_ENCABEZADO_MAXIMO = 140
 export function PedidosPage() {
   const dockeado = useMediaQuery('(min-width: 768px)')
   const seleccionada = usePedidos((s) => s.seleccionada)
-  const seleccionar = usePedidos((s) => s.seleccionar)
+  const aperturas = usePedidos((s) => s.aperturas)
+  const [cerradaEn, setCerradaEn] = useState<number | null>(null)
+  const hojaAbierta = aperturas > 0 && cerradaEn !== aperturas
   const [, refrescar] = useState(0)
   const [compacto, setCompacto] = useState(false)
   const tinte = useRef<HTMLDivElement>(null)
@@ -78,8 +80,8 @@ export function PedidosPage() {
 
       {!dockeado && (
         <HojaInferior
-          abierta={!!seleccionada}
-          alCerrar={() => seleccionar(null)}
+          abierta={hojaAbierta && !!seleccionada}
+          alCerrar={() => setCerradaEn(aperturas)}
           titulo="Detalle de la mesa"
         >
           <PanelMesa />
