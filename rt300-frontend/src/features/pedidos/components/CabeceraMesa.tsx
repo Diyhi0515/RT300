@@ -1,4 +1,6 @@
-import { Hash, UserRound, Users, X } from 'lucide-react'
+import { Hash, UserRound, Users, Wallet, X } from 'lucide-react'
+import { formatoTotalMesa } from '@/features/salon/formato'
+import { totalMesa } from '../calculos'
 import { useAreas } from '../hooks'
 import { usePedidos } from '../store'
 import type { MesaPlano } from '../types'
@@ -17,7 +19,7 @@ export function CabeceraMesa({ mesa, cerrable = false, tinte = true }: CabeceraM
   const area = useAreas().find((a) => a.id === mesa.areaId)
 
   return (
-    <header className="relative overflow-hidden border-b border-line px-5 pb-4 pt-5 short:py-3">
+    <header className="relative shrink-0 overflow-hidden border-b border-line px-5 pb-4 pt-5 short:py-3">
       {tinte && (
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_130%_160%_at_0%_0%,rgba(43,83,184,0.26),rgba(43,83,184,0.12)_65%,rgba(43,83,184,0.06))]" />
       )}
@@ -29,7 +31,7 @@ export function CabeceraMesa({ mesa, cerrable = false, tinte = true }: CabeceraM
         </span>
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-xl font-extrabold leading-tight tracking-tight">
-            Mesa {mesa.codigo}
+            Mesa {mesa.codigo.slice(-2)}
           </h3>
           <p className="truncate text-xs text-muted">
             {area?.nombre} · {mesa.capacidad} {mesa.capacidad === 1 ? 'persona' : 'personas'}
@@ -65,6 +67,10 @@ export function CabeceraMesa({ mesa, cerrable = false, tinte = true }: CabeceraM
           <span className="inline-flex items-center gap-1.5">
             <Users className="size-3.5 text-primary" aria-hidden />
             Comensales: <strong className="text-fg">{mesa.comensales}</strong>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Wallet className="size-3.5 text-primary" aria-hidden />
+            Total mesa: <strong className="text-fg">{formatoTotalMesa(totalMesa(mesa))}</strong>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <UserRound className="size-3.5 text-primary" aria-hidden />

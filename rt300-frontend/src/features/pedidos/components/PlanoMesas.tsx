@@ -1,4 +1,4 @@
-import type { Ref } from 'react'
+import type { KeyboardEvent, Ref } from 'react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DoorOpen, LayoutGrid, Map as IconoPlano, MousePointerClick, Rows3 } from 'lucide-react'
 import { LayoutGroup, MotionConfig } from 'motion/react'
@@ -41,6 +41,29 @@ const VISTAS: { valor: Vista; etiqueta: string; icono: typeof Rows3 }[] = [
   { valor: 'plano', etiqueta: 'Plano', icono: IconoPlano },
 ]
 
+const PASOS_TECLA: Record<string, { x: number; y: number }> = {
+  w: { x: 0, y: -1 },
+  a: { x: -1, y: 0 },
+  s: { x: 0, y: 1 },
+  d: { x: 1, y: 0 },
+  arrowup: { x: 0, y: -1 },
+  arrowleft: { x: -1, y: 0 },
+  arrowdown: { x: 0, y: 1 },
+  arrowright: { x: 1, y: 0 },
+}
+
+function moverFocoConTeclas(e: KeyboardEvent<HTMLDivElement>) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return
+  const paso = PASOS_TECLA[e.key.toLowerCase()]
+  if (!paso) return
+  const botones = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>(':scope > button'))
+  const actual = botones.indexOf(e.target as HTMLButtonElement)
+  if (actual < 0) return
+  e.preventDefault()
+  const columnas = getComputedStyle(e.currentTarget).gridTemplateColumns.split(' ').length
+  botones[actual + paso.x + paso.y * columnas]?.focus()
+}
+
 interface PlanoMesasProps {
   alDesplazar?: (arriba: number, sobrante: number) => void
 }
@@ -52,7 +75,6 @@ export const PlanoMesas = memo(function PlanoMesas({ alDesplazar }: PlanoMesasPr
   const areaId = area?.id ?? ''
   const seleccionada = usePedidos((s) => s.seleccionada)
   const seleccionar = usePedidos((s) => s.seleccionar)
-  const marcar = usePedidos((s) => s.marcar)
   const perfil = useSesion((s) => s.perfil)
   const [vista, setVista] = useState<Vista>(leerVista)
   const [filtro, setFiltro] = useState<Filtro>('todos')
@@ -231,7 +253,7 @@ export const PlanoMesas = memo(function PlanoMesas({ alDesplazar }: PlanoMesasPr
               data-seleccion
               aria-pressed={filtro === 'seleccion'}
               onClick={() => setFiltro('seleccion')}
-              className={`${chip} border-primary ${filtro === 'seleccion' ? `${activo} bg-primary text-white` : 'bg-primary/10 text-primary'}`}
+              className={`${chip} border-amber-500 ${filtro === 'seleccion' ? 'outline-2 -outline-offset-2 outline-amber-500 shadow-md shadow-amber-500/25 bg-amber-500 text-[#2b1a00]' : 'bg-amber-500/10 text-amber-700 dark:text-amber-400'}`}
             >
               <MousePointerClick className="size-3.5" aria-hidden />
               Selección
@@ -287,6 +309,7 @@ export const PlanoMesas = memo(function PlanoMesas({ alDesplazar }: PlanoMesasPr
           ) : vista === 'tarjetas' ? (
             <div
               key={`${areaId}-tarjetas`}
+              onKeyDown={moverFocoConTeclas}
               className="relative grid animate-[fade_0.15s_ease-out] grid-cols-2 gap-2.5 p-3 @lg:grid-cols-3 @3xl:grid-cols-4 @5xl:grid-cols-5 sm:p-4"
             >
               {visibles.map((mesa, i) => (
@@ -296,7 +319,6 @@ export const PlanoMesas = memo(function PlanoMesas({ alDesplazar }: PlanoMesasPr
                   indice={i}
                   seleccionada={mesa.codigo === seleccionada}
                   alElegir={seleccionar}
-                  alMarcar={marcar}
                 />
               ))}
             </div>
@@ -304,6 +326,7 @@ export const PlanoMesas = memo(function PlanoMesas({ alDesplazar }: PlanoMesasPr
             <LayoutGroup>
               <div
                 key={`${areaId}-plano`}
+                onKeyDown={moverFocoConTeclas}
                 className="relative grid grid-cols-3 gap-1.5 p-3 @md:grid-cols-4 @2xl:grid-cols-5 @4xl:grid-cols-6 @6xl:grid-cols-8 sm:gap-2 sm:p-4"
               >
                 {visibles.map((mesa, i) => (

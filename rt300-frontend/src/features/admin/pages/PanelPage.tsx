@@ -6,7 +6,7 @@ import { CuadriculaMesas } from '@/features/salon/components/CuadriculaMesas'
 import { DetalleMesaAdmin } from '../components/DetalleMesaAdmin'
 import { EncabezadoSeccion } from '../components/EncabezadoSeccion'
 import { TarjetaIndicador } from '@/features/salon/components/TarjetaIndicador'
-import { formatoMonedaEntera } from '@/features/salon/formato'
+import { formatoMoneda } from '@/features/salon/formato'
 
 export function PanelPage() {
   const consulta = useMesas()
@@ -31,7 +31,7 @@ export function PanelPage() {
     },
     {
       etiqueta: 'Consumo abierto',
-      valor: formatoMonedaEntera(consumo),
+      valor: formatoMoneda(consumo),
       detalle: 'En cuentas sin liquidar',
       icono: Banknote,
       color: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',

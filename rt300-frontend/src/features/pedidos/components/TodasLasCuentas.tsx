@@ -115,7 +115,10 @@ export function TodasLasCuentas({
   }
 
   return (
-    <section aria-label="Todas las cuentas" className="-mt-3 space-y-3 short:space-y-2">
+    <section
+      aria-label="Todas las cuentas"
+      className="-mt-3 flex min-h-0 flex-1 flex-col space-y-3 short:space-y-2"
+    >
       <div className="flex items-center justify-between gap-2">
         <h4 className="flex items-center gap-2 text-sm font-bold">
           Todas las cuentas
@@ -172,7 +175,7 @@ export function TodasLasCuentas({
         ref={lista}
         tabIndex={0}
         aria-label="Lista de cuentas"
-        className="grid max-h-[13.75rem] grid-cols-2 gap-2 overflow-y-auto overscroll-contain rounded-2xl p-1 outline-none [scrollbar-color:var(--color-club-pc)_transparent] [scrollbar-width:thin]"
+        className="grid max-h-[13.75rem] grid-cols-2 content-start gap-2 overflow-y-auto md:max-h-none md:min-h-0 md:flex-1 overscroll-contain rounded-2xl p-1 outline-none [scrollbar-color:var(--color-club-pc)_transparent] [scrollbar-width:thin]"
       >
         {ordenadas.map((c, i) => {
           const estado = estadoCuenta(c)
@@ -185,11 +188,15 @@ export function TodasLasCuentas({
             <li
               key={c.numero}
               style={{ animationDelay: `${Math.min(i, 8) * 15}ms` }}
-              className={`relative min-h-[3.8rem] animate-[chip-in_0.16s_ease-out_both] rounded-xl border-2 transition ${estilo.clases} ${
+              className={`relative min-h-[3.8rem] animate-[chip-in_0.16s_ease-out_both] rounded-xl border-2 transition ${
+                esMarcada && !elegida
+                  ? 'border-amber-500 bg-amber-500/20 shadow-[0_6px_16px_rgba(245,158,11,.28)]'
+                  : estilo.clases
+              } ${
                 elegida
                   ? 'ring-2 ring-danger'
                   : esMarcada
-                    ? 'ring-2 ring-club-pc'
+                    ? ''
                     : bloqueada
                       ? 'opacity-45'
                       : 'hover:border-club-pc/60'

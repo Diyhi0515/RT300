@@ -13,6 +13,7 @@ interface ListaDesplegableProps {
   alCambiar: (valor: string | number) => void
   etiqueta: string
   className?: string
+  altoLista?: string
 }
 
 export function ListaDesplegable({
@@ -21,6 +22,7 @@ export function ListaDesplegable({
   alCambiar,
   etiqueta,
   className = '',
+  altoLista = 'max-h-60',
 }: ListaDesplegableProps) {
   const [abierta, setAbierta] = useState(false)
   const contenedor = useRef<HTMLDivElement>(null)
@@ -83,7 +85,7 @@ export function ListaDesplegable({
           id={idLista}
           role="listbox"
           aria-label={etiqueta}
-          className="absolute left-0 top-[calc(100%+6px)] z-30 max-h-60 min-w-full animate-[pop_0.14s_ease-out] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface p-1.5 shadow-[0_24px_60px_rgba(1,21,38,.25)] [scrollbar-color:var(--color-club-pc)_transparent] [scrollbar-width:thin]"
+          className={`absolute left-0 top-[calc(100%+6px)] z-30 ${altoLista} min-w-full animate-[pop_0.14s_ease-out] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface p-1.5 shadow-[0_24px_60px_rgba(1,21,38,.25)] [scrollbar-color:var(--color-club-pc)_transparent] [scrollbar-width:thin]`}
         >
           {opciones.map((o) => {
             const elegida = o.valor === valor

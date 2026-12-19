@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HttpResponse, http as rutaHttp } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import comandas from '@/test/fixtures/comandas-mesa.json'
 import { renderConProveedores } from '@/test/render'
 import { servidor } from '@/test/servidor'
@@ -14,6 +14,10 @@ const responderLista = () =>
   servidor.use(rutaHttp.get('*/api/v1/folios/:folio/comandas', () => HttpResponse.json(comandas)))
 
 describe('ComandasMesaModal', () => {
+  beforeAll(() => {
+    Element.prototype.scrollIntoView = () => {}
+  })
+
   it('lista las comandas vigentes de la mesa con sus productos', async () => {
     responderLista()
     abrir()
@@ -57,7 +61,8 @@ describe('ComandasMesaModal', () => {
     await usuario.click(await screen.findByLabelText('Elegir AGUA VITAL 600 ML'))
     await usuario.click(screen.getByRole('button', { name: 'Reimprimir' }))
 
-    await usuario.selectOptions(await screen.findByLabelText('Motivo'), '2')
+    await usuario.click(await screen.findByRole('button', { name: 'Motivo' }))
+    await usuario.click(screen.getByRole('button', { name: 'CLIENTE NO LO QUIERE' }))
     await usuario.type(screen.getByLabelText('Usuario autorizador'), 'sup1')
     expect(screen.getAllByRole('button', { name: 'Reimprimir' }).at(-1)).toBeDisabled()
     await usuario.type(screen.getByLabelText('Clave del autorizador'), 'secreta')
@@ -88,7 +93,8 @@ describe('ComandasMesaModal', () => {
     await usuario.click(await screen.findByLabelText('Elegir toda la comanda 1002'))
     await usuario.click(screen.getByRole('button', { name: 'Eliminar' }))
 
-    await usuario.selectOptions(await screen.findByLabelText('Motivo'), '1')
+    await usuario.click(await screen.findByRole('button', { name: 'Motivo' }))
+    await usuario.click(screen.getByRole('button', { name: 'ERROR DEL GARZON' }))
     await usuario.type(screen.getByLabelText('Usuario autorizador'), 'sup1')
     const clave = screen.getByLabelText('Clave del autorizador')
     expect(clave).toHaveAttribute('type', 'password')

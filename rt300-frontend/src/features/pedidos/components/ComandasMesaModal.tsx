@@ -82,7 +82,7 @@ export function ComandasMesaModal({ abierto, folio, mesa, alCerrar }: ComandasMe
         title={`Comandas de la mesa ${mesa}`}
         className="max-w-2xl!"
       >
-        <div className="flex max-h-[85dvh] flex-col short:max-h-[92dvh]">
+        <div className="flex max-h-[85dvh] flex-col uppercase short:max-h-[92dvh]">
           <div className="shrink-0 border-b border-line bg-gradient-to-r from-club-pc/15 via-club-pc/5 to-transparent px-5 py-4 pr-14">
             <h3 className="text-lg font-extrabold leading-tight">Comandas de la mesa {mesa}</h3>
             <p className="text-xs text-muted">
@@ -130,17 +130,17 @@ export function ComandasMesaModal({ abierto, folio, mesa, alCerrar }: ComandasMe
                       className="size-5 cursor-pointer accent-primary"
                     />
                     <span className="min-w-0 flex-1">
-                      <strong className="block text-sm font-extrabold">
+                      <strong className="block text-sm font-extrabold text-club-primary">
                         Comanda {c.numero}
                         {c.cuenta !== null && ` · Cuenta ${c.cuenta}`}
                       </strong>
                       {c.garzon && (
-                        <small className="block truncate text-[11px] uppercase text-muted">
+                        <small className="block truncate text-[11px] uppercase text-club-primary/80">
                           {c.garzon}
                         </small>
                       )}
                     </span>
-                    <span className="text-sm font-extrabold tabular-nums text-primary">
+                    <span className="text-sm font-extrabold tabular-nums text-club-primary">
                       {formatoMoneda(c.importe)}
                     </span>
                   </label>

@@ -21,7 +21,7 @@ export function PanelMesa({ cerrable = false, tinte = true }: PanelMesaProps) {
   return (
     <div
       key={mesa.codigo}
-      className="flex min-h-full animate-[entrar-lado_0.18s_ease-out] flex-col"
+      className={`flex min-h-full animate-[entrar-lado_0.18s_ease-out] flex-col ${cerrable ? 'md:h-full' : ''}`}
     >
       <CabeceraMesa mesa={mesa} cerrable={cerrable} tinte={tinte} />
       {!ocupada ? (

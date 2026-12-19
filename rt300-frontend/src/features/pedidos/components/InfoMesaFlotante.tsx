@@ -1,7 +1,5 @@
-import { Armchair, ReceiptText, Users, Wallet } from 'lucide-react'
+import { Armchair, ReceiptText, Users } from 'lucide-react'
 import { createPortal } from 'react-dom'
-import { formatoMonedaEntera } from '@/features/salon/formato'
-import { totalMesa } from '../calculos'
 import type { MesaPlano } from '../types'
 import { estilosMesa } from './estilosMesa'
 
@@ -12,7 +10,7 @@ interface InfoMesaFlotanteProps {
 
 const ANCHO = 224
 const MARGEN = 8
-const ALTO_ESTIMADO = 150
+const ALTO_ESTIMADO = 110
 
 const posicion = (ancla: DOMRect) => {
   const izquierda = Math.min(
@@ -60,7 +58,6 @@ export function InfoMesaFlotante({ mesa, ancla }: InfoMesaFlotanteProps) {
               ReceiptText,
               `${mesa.numeroCuentas} ${mesa.numeroCuentas === 1 ? 'cuenta' : 'cuentas'}`,
             )}
-            {fila(Wallet, `Consumo ${formatoMonedaEntera(totalMesa(mesa))}`)}
           </>
         ) : (
           fila(Armchair, `${mesa.capacidad} ${mesa.capacidad === 1 ? 'silla' : 'sillas'}`)

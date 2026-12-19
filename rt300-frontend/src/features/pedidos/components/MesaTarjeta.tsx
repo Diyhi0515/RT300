@@ -1,16 +1,20 @@
-import { useRef, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Armchair, ReceiptText, Users } from 'lucide-react'
-import { vibrar } from '@/lib/vibrar'
-import { formatoMonedaEntera } from '@/features/salon/formato'
+import { formatoTotalMesa } from '@/features/salon/formato'
 import { totalMesa } from '../calculos'
 import type { EstadoMesaPlano, MesaPlano } from '../types'
+import { InfoMesaFlotante } from './InfoMesaFlotante'
 
 interface MesaTarjetaProps {
   mesa: MesaPlano
   seleccionada: boolean
   indice: number
   alElegir: (codigo: string) => void
-  alMarcar?: (codigo: string) => void
+}
+
+interface InfoAbierta {
+  ancla: DOMRect
+  fija: boolean
 }
 
 const ESPERA_PULSACION_LARGA_MS = 450
@@ -34,12 +38,13 @@ const ESTILO: Record<
   },
 }
 
-export function MesaTarjeta({ mesa, seleccionada, indice, alElegir, alMarcar }: MesaTarjetaProps) {
+export function MesaTarjeta({ mesa, seleccionada, indice, alElegir }: MesaTarjetaProps) {
   const estilo = ESTILO[mesa.estado]
   const ocupada = mesa.estado === 'ocupada'
   const temporizador = useRef<number | null>(null)
   const inicio = useRef<{ x: number; y: number } | null>(null)
   const pulsacionLarga = useRef(false)
+  const [info, setInfo] = useState<InfoAbierta | null>(null)
 
   const cancelarEspera = () => {
     if (temporizador.current !== null) window.clearTimeout(temporizador.current)
@@ -47,15 +52,39 @@ export function MesaTarjeta({ mesa, seleccionada, indice, alElegir, alMarcar }: 
     inicio.current = null
   }
 
+  useEffect(() => cancelarEspera, [])
+
+  const infoFija = info?.fija ?? false
+  useEffect(() => {
+    if (!infoFija) return
+    const cerrar = () => setInfo(null)
+    document.addEventListener('pointerdown', cerrar, true)
+    document.addEventListener('scroll', cerrar, true)
+    return () => {
+      document.removeEventListener('pointerdown', cerrar, true)
+      document.removeEventListener('scroll', cerrar, true)
+    }
+  }, [infoFija])
+
+  const alEntrar = (e: PointerEvent<HTMLButtonElement>) => {
+    if (e.pointerType !== 'mouse') return
+    setInfo({ ancla: e.currentTarget.getBoundingClientRect(), fija: false })
+  }
+
+  const alSalir = (e: PointerEvent<HTMLButtonElement>) => {
+    if (e.pointerType === 'mouse') setInfo((actual) => (actual?.fija ? actual : null))
+    cancelarEspera()
+  }
+
   const empezarEspera = (e: PointerEvent<HTMLButtonElement>) => {
-    if (!alMarcar || (e.pointerType === 'mouse' && e.button !== 0)) return
+    if (e.pointerType === 'mouse') return
     pulsacionLarga.current = false
     inicio.current = { x: e.clientX, y: e.clientY }
+    const boton = e.currentTarget
     temporizador.current = window.setTimeout(() => {
       temporizador.current = null
       pulsacionLarga.current = true
-      vibrar('toque')
-      alMarcar(mesa.codigo)
+      setInfo({ ancla: boton.getBoundingClientRect(), fija: true })
     }, ESPERA_PULSACION_LARGA_MS)
   }
 
@@ -71,6 +100,7 @@ export function MesaTarjeta({ mesa, seleccionada, indice, alElegir, alMarcar }: 
       pulsacionLarga.current = false
       return
     }
+    setInfo(null)
     alElegir(mesa.codigo)
   }
 
@@ -81,18 +111,17 @@ export function MesaTarjeta({ mesa, seleccionada, indice, alElegir, alMarcar }: 
       onPointerDown={empezarEspera}
       onPointerMove={vigilarMovimiento}
       onPointerUp={cancelarEspera}
-      onPointerLeave={cancelarEspera}
+      onPointerEnter={alEntrar}
+      onPointerLeave={alSalir}
       onPointerCancel={cancelarEspera}
-      onContextMenu={(e) => {
-        if (alMarcar) e.preventDefault()
-      }}
+      onContextMenu={(e) => e.preventDefault()}
       aria-pressed={seleccionada}
       aria-label={`Mesa ${mesa.codigo}, ${estilo.etiqueta}, ${mesa.capacidad} sillas`}
       style={{ animationDelay: `${Math.min(indice, 8) * 15}ms` }}
-      className={`flex min-h-[112px] animate-[chip-in_0.16s_ease-out_both] cursor-pointer flex-col justify-between rounded-2xl border-2 p-3.5 text-left transition duration-200 hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.97] short:min-h-[92px] short:p-2.5 ${
+      className={`flex min-h-[112px] outline-none animate-[chip-in_0.16s_ease-out_both] cursor-pointer flex-col justify-between rounded-2xl border-2 p-3.5 text-left transition duration-200 hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.97] short:min-h-[92px] short:p-2.5 ${
         seleccionada
-          ? 'border-primary bg-primary/10 shadow-[0_10px_26px_rgba(43,83,184,.28)]'
-          : estilo.fondo
+          ? 'border-amber-500 bg-amber-500/20 shadow-[0_10px_26px_rgba(245,158,11,.32)] '
+          : `${estilo.fondo} focus-visible:border-amber-500`
       }`}
     >
       <span className="flex items-start justify-between gap-1.5">
@@ -102,11 +131,6 @@ export function MesaTarjeta({ mesa, seleccionada, indice, alElegir, alMarcar }: 
           {mesa.codigo.slice(-2)}
         </strong>
         <span className="flex flex-wrap justify-end gap-1">
-          {seleccionada && (
-            <span className="rounded-md bg-primary px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">
-              Activa
-            </span>
-          )}
           <span
             className={`rounded-md px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${estilo.insignia}`}
           >
@@ -118,19 +142,23 @@ export function MesaTarjeta({ mesa, seleccionada, indice, alElegir, alMarcar }: 
       {ocupada ? (
         <span className="mt-3 block space-y-1 short:mt-1.5">
           <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs text-muted">
-            <span className="flex min-w-0 items-center gap-1">
+            <span
+              className="flex min-w-0 items-center gap-1"
+              title={`${mesa.comensales} ${mesa.comensales === 1 ? 'comensal' : 'comensales'}`}
+            >
               <Users className="size-3.5 shrink-0" aria-hidden />
-              <span className="truncate">
-                {mesa.comensales} {mesa.comensales === 1 ? 'comensal' : 'comensales'}
-              </span>
+              <span className="truncate">{mesa.comensales}</span>
             </span>
-            <span className="flex shrink-0 items-center gap-1">
+            <span
+              className="flex shrink-0 items-center gap-1"
+              title={`${mesa.numeroCuentas} ${mesa.numeroCuentas === 1 ? 'cuenta' : 'cuentas'}`}
+            >
               <ReceiptText className="size-3.5 shrink-0" aria-hidden />
-              {mesa.numeroCuentas} {mesa.numeroCuentas === 1 ? 'cuenta' : 'cuentas'}
+              {mesa.numeroCuentas}
             </span>
           </span>
           <strong className="truncate text-sm font-extrabold tabular-nums text-fg">
-            {formatoMonedaEntera(totalMesa(mesa))}
+            {formatoTotalMesa(totalMesa(mesa))}
           </strong>
         </span>
       ) : (
@@ -142,6 +170,7 @@ export function MesaTarjeta({ mesa, seleccionada, indice, alElegir, alMarcar }: 
           <span className="font-semibold tracking-wide">{mesa.codigo}</span>
         </span>
       )}
+      {info && <InfoMesaFlotante mesa={mesa} ancla={info.ancla} />}
     </button>
   )
 }

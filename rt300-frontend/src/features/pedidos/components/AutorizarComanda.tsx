@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ShieldCheck } from 'lucide-react'
+import { ListaDesplegable } from '@/shared/ui/ListaDesplegable'
 import { Modal } from '@/shared/ui/Modal'
 import type { MotivoComanda } from '../types'
 
@@ -52,91 +52,77 @@ export function AutorizarComanda({
 
   return (
     <Modal open onClose={enviando ? () => undefined : alCancelar} title={titulo} capa="z-[90]">
-      <form
-        onSubmit={enviar}
-        autoComplete="off"
-        className="space-y-4 p-6 short:space-y-3 short:p-4"
-      >
-        <div className="flex items-center gap-3 pr-10">
-          <span
-            className={`grid size-12 shrink-0 place-items-center rounded-2xl ${
-              eliminar ? 'bg-danger/12 text-danger' : 'bg-primary/10 text-primary'
-            }`}
-          >
-            <ShieldCheck className="size-6" aria-hidden />
-          </span>
-          <div>
-            <h3 className="text-lg font-extrabold leading-tight">{titulo}</h3>
-            <p className="text-xs text-muted">
-              {cantidad} {cantidad === 1 ? 'producto' : 'productos'} · requiere un autorizador
-            </p>
-          </div>
+      <form onSubmit={enviar} autoComplete="off">
+        <div className="border-b border-line bg-gradient-to-r from-club-pc/15 via-club-pc/5 to-transparent px-5 py-4 pr-14">
+          <h3 className="text-lg font-extrabold leading-tight">{titulo}</h3>
+          <p className="text-xs text-muted">
+            {cantidad} {cantidad === 1 ? 'producto' : 'productos'} · requiere un autorizador
+          </p>
         </div>
 
-        <label className="block space-y-1.5">
-          <span className="text-xs font-bold text-muted">Motivo</span>
-          <select
-            value={motivo}
-            onChange={(e) => setMotivo(e.target.value)}
-            className={campo}
-            required
-          >
-            <option value="">Elige un motivo</option>
-            {motivos.map((m) => (
-              <option key={m.codigo} value={m.codigo}>
-                {m.descripcion}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="space-y-4 p-6 short:space-y-3 short:p-4">
+          <div className="space-y-1.5">
+            <span className="text-xs font-bold text-muted">Motivo</span>
+            <ListaDesplegable
+              etiqueta="Motivo"
+              altoLista="max-h-44"
+              valor={motivo}
+              alCambiar={(v) => setMotivo(String(v))}
+              opciones={[
+                { valor: '', etiqueta: 'Elige un motivo' },
+                ...motivos.map((x) => ({ valor: String(x.codigo), etiqueta: x.descripcion })),
+              ]}
+            />
+          </div>
 
-        <label className="block space-y-1.5">
-          <span className="text-xs font-bold text-muted">Usuario autorizador</span>
-          <input
-            type="text"
-            value={uaut}
-            onChange={(e) => setUaut(e.target.value.toUpperCase())}
-            maxLength={30}
-            autoComplete="off"
-            autoCapitalize="characters"
-            spellCheck={false}
-            className={`${campo} uppercase`}
-            required
-          />
-        </label>
+          <label className="block space-y-1.5">
+            <span className="text-xs font-bold text-muted">Usuario autorizador</span>
+            <input
+              type="text"
+              value={uaut}
+              onChange={(e) => setUaut(e.target.value.toUpperCase())}
+              maxLength={30}
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              className={`${campo} uppercase`}
+              required
+            />
+          </label>
 
-        <label className="block space-y-1.5">
-          <span className="text-xs font-bold text-muted">Clave del autorizador</span>
-          <input
-            type="password"
-            value={cont}
-            onChange={(e) => setCont(e.target.value)}
-            maxLength={64}
-            autoComplete="new-password"
-            spellCheck={false}
-            className={campo}
-            required
-          />
-        </label>
+          <label className="block space-y-1.5">
+            <span className="text-xs font-bold text-muted">Clave del autorizador</span>
+            <input
+              type="password"
+              value={cont}
+              onChange={(e) => setCont(e.target.value)}
+              maxLength={64}
+              autoComplete="new-password"
+              spellCheck={false}
+              className={campo}
+              required
+            />
+          </label>
 
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={alCancelar}
-            disabled={enviando}
-            className="h-12 cursor-pointer rounded-xl border border-line font-semibold transition hover:bg-primary/5 active:scale-[0.98] disabled:opacity-40 short:h-10"
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            disabled={!valido || enviando}
-            className={`h-12 cursor-pointer rounded-xl font-bold text-white transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 short:h-10 ${
-              eliminar ? 'bg-danger' : 'bg-primary'
-            }`}
-          >
-            {enviando ? 'Procesando...' : eliminar ? 'Eliminar' : 'Reimprimir'}
-          </button>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={alCancelar}
+              disabled={enviando}
+              className="h-12 cursor-pointer rounded-xl border border-line font-semibold transition hover:bg-primary/5 active:scale-[0.98] disabled:opacity-40 short:h-10"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={!valido || enviando}
+              className={`h-12 cursor-pointer rounded-xl font-bold text-white transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 short:h-10 ${
+                eliminar ? 'bg-danger' : 'bg-primary'
+              }`}
+            >
+              {enviando ? 'Procesando...' : eliminar ? 'Eliminar' : 'Reimprimir'}
+            </button>
+          </div>
         </div>
       </form>
     </Modal>

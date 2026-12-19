@@ -83,6 +83,30 @@ describe('PlanoMesas: filtros de estado', () => {
     expect(tarjetas()).toHaveLength(total)
   })
 
+  it('las teclas W A S D mueven el foco entre las mesas', async () => {
+    const usuario = userEvent.setup()
+    abrir()
+    await screen.findAllByRole('button', { name: /^Mesa .*sillas$/ })
+
+    tarjetas()[0].focus()
+    await usuario.keyboard('d')
+    expect(tarjetas()[1]).toHaveFocus()
+    await usuario.keyboard('s')
+    expect(tarjetas()[2]).toHaveFocus()
+    await usuario.keyboard('A')
+    expect(tarjetas()[1]).toHaveFocus()
+    await usuario.keyboard('w')
+    expect(tarjetas()[0]).toHaveFocus()
+    await usuario.keyboard('{ArrowRight}')
+    expect(tarjetas()[1]).toHaveFocus()
+    await usuario.keyboard('{ArrowDown}')
+    expect(tarjetas()[2]).toHaveFocus()
+    await usuario.keyboard('{ArrowLeft}')
+    expect(tarjetas()[1]).toHaveFocus()
+    await usuario.keyboard('{ArrowUp}')
+    expect(tarjetas()[0]).toHaveFocus()
+  })
+
   it('Selección muestra solo la mesa elegida o avisa que aún no hay ninguna', async () => {
     const usuario = userEvent.setup()
     abrir()
@@ -118,6 +142,24 @@ describe('PlanoMesas: filtros de estado', () => {
     fireEvent.pointerDown(document.body, { pointerType: 'touch', pointerId: 2 })
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
     localStorage.removeItem('rt300-vista-mesas')
+  })
+
+  it('en tarjetas, mantener apretada una mesa muestra su información sin elegirla', async () => {
+    abrir()
+    const mesa = await screen.findByRole('button', { name: /^Mesa T3, Ocupada/ })
+
+    fireEvent.pointerDown(mesa, { pointerType: 'touch', pointerId: 1 })
+    await new Promise((r) => setTimeout(r, 550))
+    fireEvent.pointerUp(mesa, { pointerType: 'touch', pointerId: 1 })
+    fireEvent.click(mesa)
+
+    const info = await screen.findByRole('tooltip')
+    expect(info).toHaveTextContent('Mesa T3')
+    expect(info).toHaveTextContent('2 comensales')
+    expect(mesa).toHaveAttribute('aria-pressed', 'false')
+
+    fireEvent.pointerDown(document.body, { pointerType: 'touch', pointerId: 2 })
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 
   it('mantener apretada otra mesa cierra la información anterior y abre la nueva', async () => {

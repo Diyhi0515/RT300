@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import {
   BadgeCheck,
+  ChevronLeft,
+  ChevronRight,
   ClipboardList,
   LayoutList,
   Pencil,
@@ -45,6 +47,8 @@ const baldosa =
 const iconoBaldosa =
   'grid size-8 max-lg:portrait:size-6 shrink-0 place-items-center rounded-lg bg-club-pc/10 text-club-primary transition group-hover:bg-club-pc group-hover:text-white group-disabled:group-hover:bg-club-pc/10 group-disabled:group-hover:text-club-primary short:size-7'
 
+const CUENTAS_POR_PAGINA = 2
+
 const foliosOrdenados = new Set<number>()
 
 export function ResumenMesa({ mesa }: ResumenMesaProps) {
@@ -63,6 +67,7 @@ export function ResumenMesa({ mesa }: ResumenMesaProps) {
   const [verComandas, setVerComandas] = useState(false)
   const [comensales, setComensales] = useState(mesa.comensales)
   const [cuentas, setCuentas] = useState(mesa.cuentas.length)
+  const [paginaManual, setPaginaManual] = useState<{ activo: number | undefined; pagina: number }>()
 
   const cuenta = mesa.cuentas.find((c) => c.numero === cuentaActiva) ?? mesa.cuentas[0]
   const numeroActivo = cuenta?.numero
@@ -79,12 +84,20 @@ export function ResumenMesa({ mesa }: ResumenMesaProps) {
     ordenar({ folio: mesa.folio, mesa: mesa.codigo })
   }, [hayHuecos, ordenando, ordenar, mesa.folio, mesa.codigo])
 
-  useEffect(() => {
-    if (numeroActivo === undefined) return
-    document
-      .getElementById(`cta-${numeroActivo}`)
-      ?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })
-  }, [numeroActivo])
+  const indiceActivo = mesa.cuentas.findIndex((c) => c.numero === numeroActivo)
+  const totalPaginas = Math.max(1, Math.ceil(mesa.cuentas.length / CUENTAS_POR_PAGINA))
+  const paginaDelActivo = Math.max(0, Math.floor(indiceActivo / CUENTAS_POR_PAGINA))
+  const paginaVisible = Math.min(
+    paginaManual?.activo === numeroActivo ? paginaManual.pagina : paginaDelActivo,
+    totalPaginas - 1,
+  )
+  const irAPagina = (pagina: number) => setPaginaManual({ activo: numeroActivo, pagina })
+  const cuentasVisibles = mesa.cuentas.slice(
+    paginaVisible * CUENTAS_POR_PAGINA,
+    paginaVisible * CUENTAS_POR_PAGINA + CUENTAS_POR_PAGINA,
+  )
+  const botonPagina =
+    'grid h-12 w-9 shrink-0 cursor-pointer place-items-center rounded-xl border-2 border-club-pc/40 text-club-primary transition hover:bg-club-pc/10 active:scale-90 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent'
 
   const posicionUltimaConConsumo = mesa.cuentas.reduce(
     (ultima, c, i) => (c.lineas.length > 0 || c.liquidada ? i : ultima),
@@ -189,7 +202,7 @@ export function ResumenMesa({ mesa }: ResumenMesaProps) {
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-4 px-5 pb-4 pt-5 short:gap-2.5 short:p-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-4 px-5 pb-4 pt-5 short:gap-2.5 short:p-3">
       {editando ? (
         <div className="space-y-3 rounded-2xl border border-line p-3">
           <h4 className="text-sm font-bold text-primary">Datos de la mesa</h4>
@@ -324,64 +337,89 @@ export function ResumenMesa({ mesa }: ResumenMesaProps) {
                     <p className="text-sm short:text-xs max-sm:text-[10px] md:max-lg:text-[11px] font-extrabold uppercase tracking-wider text-white">
                       Total
                     </p>
-                    <strong className="text-3xl font-extrabold leading-none tracking-tight tabular-nums max-sm:text-lg md:max-lg:text-lg short:text-xl">
+                    <strong className="whitespace-nowrap text-sm font-extrabold leading-none tracking-wider tabular-nums short:text-xs max-sm:text-[10px] md:max-lg:text-[11px]">
                       {formatoMoneda(totalActiva)}
                     </strong>
                   </div>
                 </div>
               </div>
 
-              <div
-                role="tablist"
-                aria-label="Cuentas de la mesa"
-                className="-mx-5 -my-1.5 flex gap-2 overflow-x-auto px-5 py-2 [scrollbar-width:none] short:-mx-3 short:px-3 [&::-webkit-scrollbar]:hidden"
-              >
-                {mesa.cuentas.map((c) => {
-                  const activa = c.numero === numeroActivo
-                  const enUso = estadoCuenta(c) === 'consumo'
-                  return (
-                    <button
-                      key={c.numero}
-                      id={`cta-${c.numero}`}
-                      type="button"
-                      role="tab"
-                      aria-selected={activa}
-                      onClick={() => {
-                        abrirCuenta(c.numero)
-                      }}
-                      className={`inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 text-sm font-bold tabular-nums transition duration-200 active:scale-95 ${
-                        activa
-                          ? 'bg-gradient-to-r from-club-pc to-club-tertiary text-white shadow-[0_4px_12px_rgba(43,83,184,.35)]'
-                          : enUso
-                            ? 'border-2 border-success/60 bg-success/15 text-fg hover:border-success'
-                            : 'border-2 border-club-pc/40 bg-club-pc/10 text-fg hover:border-club-pc/80'
-                      }`}
-                    >
-                      {c.liquidada && (
-                        <BadgeCheck className="size-4 text-emerald-400" aria-hidden />
-                      )}
-                      Cta {c.numero}
-                      <span
-                        className={
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-label="Cuentas anteriores"
+                  disabled={paginaVisible === 0}
+                  onClick={() => irAPagina(paginaVisible - 1)}
+                  className={botonPagina}
+                >
+                  <ChevronLeft className="size-4" />
+                </button>
+                <div
+                  role="tablist"
+                  aria-label="Cuentas de la mesa"
+                  className="grid min-w-0 flex-1 grid-cols-2 gap-1.5"
+                >
+                  {cuentasVisibles.map((c) => {
+                    const activa = c.numero === numeroActivo
+                    const enUso = estadoCuenta(c) === 'consumo'
+                    return (
+                      <button
+                        key={c.numero}
+                        id={`cta-${c.numero}`}
+                        type="button"
+                        role="tab"
+                        aria-selected={activa}
+                        onClick={() => {
+                          abrirCuenta(c.numero)
+                        }}
+                        className={`flex h-12 min-w-0 cursor-pointer flex-col items-center justify-center rounded-xl px-1.5 text-[13px] font-bold leading-tight tabular-nums transition duration-200 active:scale-95 ${
                           activa
-                            ? 'text-white/80'
+                            ? 'bg-gradient-to-r from-club-pc to-club-tertiary text-white shadow-[0_4px_12px_rgba(43,83,184,.35)]'
                             : enUso
-                              ? 'text-emerald-700 dark:text-emerald-300'
-                              : 'text-muted'
-                        }
+                              ? 'border-2 border-success/60 bg-success/15 text-fg hover:border-success'
+                              : 'border-2 border-club-pc/40 bg-club-pc/10 text-fg hover:border-club-pc/80'
+                        }`}
                       >
-                        · Bs {Math.round(totalCuenta(c))}
-                      </span>
-                    </button>
-                  )
-                })}
+                        <span className="flex max-w-full items-center gap-1 truncate">
+                          {c.liquidada && (
+                            <BadgeCheck
+                              className="size-3.5 shrink-0 text-emerald-400"
+                              aria-hidden
+                            />
+                          )}
+                          Cta {c.numero}
+                        </span>
+                        <span
+                          className={`max-w-full truncate text-xs ${
+                            activa
+                              ? 'text-white/80'
+                              : enUso
+                                ? 'text-emerald-700 dark:text-emerald-300'
+                                : 'text-muted'
+                          }`}
+                        >
+                          {formatoMoneda(totalCuenta(c))}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+                <button
+                  type="button"
+                  aria-label="Cuentas siguientes"
+                  disabled={paginaVisible >= totalPaginas - 1}
+                  onClick={() => irAPagina(paginaVisible + 1)}
+                  className={botonPagina}
+                >
+                  <ChevronRight className="size-4" />
+                </button>
                 {puedeAgregar && (
                   <button
                     type="button"
                     aria-label="Agregar cuenta"
                     disabled={trabajando}
                     onClick={() => void agregarCuenta()}
-                    className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl border-2 border-dashed border-club-pc/60 text-club-primary transition hover:bg-club-pc/10 active:scale-90 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="grid h-12 w-9 shrink-0 cursor-pointer place-items-center rounded-xl border-2 border-dashed border-club-pc/60 text-club-primary transition hover:bg-club-pc/10 active:scale-90 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <Plus className="size-4" />
                   </button>
