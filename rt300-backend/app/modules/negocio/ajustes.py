@@ -13,13 +13,16 @@ class AjustesSqlite:
     def __init__(self, ruta: str | Path):
         self._ruta = Path(ruta)
 
-    def leer(self, clave: str) -> str | None:
+    def leer(self, clave: str, estricto: bool = False) -> str | None:
+        """Con `estricto`, si el archivo no se puede leer lanza sqlite3.Error en vez de responder "sin ajuste"."""
         if not self._ruta.is_file():
             return None
         try:
             with closing(sqlite3.connect(self._ruta, timeout=5)) as c:
                 fila = c.execute("SELECT valor FROM ajustes WHERE clave = ?", (clave,)).fetchone()
         except sqlite3.Error:
+            if estricto:
+                raise
             # leer no debe dejar sin nombre la pantalla de ingreso: se usa el valor de la base
             logging.getLogger(__name__).exception("No se pudieron leer los ajustes")
             return None

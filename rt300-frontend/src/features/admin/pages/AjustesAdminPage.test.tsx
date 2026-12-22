@@ -15,6 +15,9 @@ const abrir = () => {
     personalizado: !!propio,
   })
   servidor.use(
+    rutaHttp.get('*/api/v1/negocio/reglas', () =>
+      HttpResponse.json({ autorizador_distinto: false }),
+    ),
     rutaHttp.get('*/api/v1/negocio/ajustes', () => HttpResponse.json(estado())),
     rutaHttp.put('*/api/v1/negocio/ajustes', async ({ request }) => {
       propio = ((await request.json()) as { nombre: string }).nombre

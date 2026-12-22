@@ -14,8 +14,9 @@ export function PedidosPage() {
   const dockeado = useMediaQuery('(min-width: 768px)')
   const seleccionada = usePedidos((s) => s.seleccionada)
   const aperturas = usePedidos((s) => s.aperturas)
-  const [cerradaEn, setCerradaEn] = useState<number | null>(null)
-  const hojaAbierta = aperturas > 0 && cerradaEn !== aperturas
+  const cerradaEn = usePedidos((s) => s.cerradaEn)
+  const cerrarHoja = usePedidos((s) => s.cerrarHoja)
+  const hojaAbierta = aperturas > cerradaEn
   const [, refrescar] = useState(0)
   const [compacto, setCompacto] = useState(false)
   const tinte = useRef<HTMLDivElement>(null)
@@ -81,7 +82,7 @@ export function PedidosPage() {
       {!dockeado && (
         <HojaInferior
           abierta={hojaAbierta && !!seleccionada}
-          alCerrar={() => setCerradaEn(aperturas)}
+          alCerrar={cerrarHoja}
           titulo="Detalle de la mesa"
         >
           <PanelMesa />
