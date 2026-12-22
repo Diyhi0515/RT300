@@ -28,3 +28,22 @@ export const useCambiarNombre = () => {
     onSuccess: () => cliente.invalidateQueries({ queryKey: ['negocio'] }),
   })
 }
+
+const esquemaReglas = z.object({ autorizador_distinto: z.boolean() })
+
+const CLAVE_REGLAS = ['negocio', 'reglas']
+
+export const useReglas = () =>
+  useQuery({
+    queryKey: CLAVE_REGLAS,
+    queryFn: async () => esquemaReglas.parse((await http.get('/negocio/reglas')).data),
+  })
+
+export const useCambiarReglas = () => {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: async (autorizador_distinto: boolean) =>
+      esquemaReglas.parse((await http.put('/negocio/reglas', { autorizador_distinto })).data),
+    onSuccess: (reglas) => cliente.setQueryData(CLAVE_REGLAS, reglas),
+  })
+}

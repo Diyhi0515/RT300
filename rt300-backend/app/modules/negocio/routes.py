@@ -5,7 +5,7 @@ from flask import Blueprint, request
 from ...composition import negocio_service
 from ...core.respuesta import responder
 from ...core.security import autenticado, usuario_actual
-from .schemas import AjusteNombreOut, NegocioOut, NombreNegocioIn
+from .schemas import AjusteNombreOut, NegocioOut, NombreNegocioIn, ReglasIn, ReglasOut
 
 bp = Blueprint("negocio", __name__)
 
@@ -27,3 +27,16 @@ def ajustes():
 def cambiar_nombre():
     b = NombreNegocioIn.model_validate(request.get_json(silent=True) or {})
     return responder(AjusteNombreOut, negocio_service().cambiar_nombre(usuario_actual(), b.nombre))
+
+
+@bp.get("/negocio/reglas")
+@autenticado
+def reglas():
+    return responder(ReglasOut, negocio_service().reglas(usuario_actual()))
+
+
+@bp.put("/negocio/reglas")
+@autenticado
+def cambiar_reglas():
+    b = ReglasIn.model_validate(request.get_json(silent=True) or {})
+    return responder(ReglasOut, negocio_service().cambiar_reglas(usuario_actual(), b.autorizador_distinto))

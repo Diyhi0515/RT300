@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Settings } from 'lucide-react'
 import { notificar } from '@/shared/avisos/almacen'
 import { EncabezadoSeccion } from '../components/EncabezadoSeccion'
+import { ReglasNegocio } from '../components/ReglasNegocio'
 import { MAXIMO_NOMBRE_NEGOCIO, useAjusteNombre, useCambiarNombre } from '../negocio'
 
 const boton =
@@ -28,7 +29,7 @@ export function AjustesAdminPage() {
     <div>
       <EncabezadoSeccion
         titulo="Ajustes"
-        descripcion="Datos que muestra la aplicación."
+        descripcion="Datos que muestra la aplicación y reglas del negocio."
         icono={Settings}
       />
 
@@ -102,6 +103,8 @@ export function AjustesAdminPage() {
           </form>
         )}
       </section>
+
+      <ReglasNegocio />
     </div>
   )
 }

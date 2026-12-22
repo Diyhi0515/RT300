@@ -1,5 +1,7 @@
-"""Casos de uso del panel ADMIN: listar, eliminar y reimprimir comandas (con autorización de un supervisor)."""
+"""Casos de uso del panel ADMIN: listar, eliminar (con usuario y clave de un autorizador) y reimprimir comandas."""
 from __future__ import annotations
+
+from collections.abc import Callable
 
 from ...core.acceso import exigir_local
 from ...core.errors import Conflict, DomainError, Forbidden, NotFound, ValidationFailed
@@ -18,11 +20,17 @@ from .schemas import EliminarComandaIn, ItemComandaRef, ReimprimirComandaIn
 
 TIPO_ELIMINAR = 90
 TIPO_REIMPRIMIR = 91
+# Al reimprimir el sistema anterior enviaba siempre este autorizador y este motivo (RT300a.js, Reimprimir_Comanda).
+AUTORIZADOR_REIMPRESION = "SAI"
+MOTIVO_REIMPRESION = 1
 
 
 class AdministrarComandasService:
-    def __init__(self, repo: ComandasRepo, uow: UnitOfWork, gateway: GestionComandaGateway, bloqueo=None):
+    def __init__(self, repo: ComandasRepo, uow: UnitOfWork, gateway: GestionComandaGateway, bloqueo=None,
+                 exige_otro_autorizador: Callable[[], bool] = lambda: False):
+        """`exige_otro_autorizador` es la regla que enciende el administrador; apagada, cada quien puede autorizarse."""
         self._repo, self._uow, self._gw, self._bloqueo = repo, uow, gateway, bloqueo
+        self._exige_otro = exige_otro_autorizador
 
     # ───────────── Consulta ─────────────
     def listar(self, u: Usuario, nfol: int, mesa: str) -> dict:
@@ -47,7 +55,8 @@ class AdministrarComandasService:
     def eliminar(self, u: Usuario, b: EliminarComandaIn) -> dict:
         exigir_local(u, self._repo.local_de_folio(b.nfol))
         self._validar_autorizador(u, b.uaut, b.cont)
-        self._validar_pedido(b.nfol, b.mesa, b.mtvo, b.items)
+        self._validar_motivo(b.mtvo)
+        self._validar_pedido(b.nfol, b.mesa, b.items)
         ntmp = self._registrar(TIPO_ELIMINAR, b.items)
         r = invocar(self._gw.eliminar_comanda, EliminarComandaReq(ntra=ntmp, nfol=b.nfol, mesa=b.mesa, uaut=b.uaut,
                                                                   cont=b.cont, mtvo=b.mtvo, usrn=u.usuario,
@@ -56,18 +65,17 @@ class AdministrarComandasService:
 
     def reimprimir(self, u: Usuario, b: ReimprimirComandaIn) -> dict:
         exigir_local(u, self._repo.local_de_folio(b.nfol))
-        self._validar_autorizador(u, b.uaut, b.cont)
-        self._validar_pedido(b.nfol, b.mesa, b.mtvo, b.items)
+        self._validar_pedido(b.nfol, b.mesa, b.items)
         ntmp = self._registrar(TIPO_REIMPRIMIR, b.items)
-        r = invocar(self._gw.reimprimir_comanda, ReimprimirComandaReq(ntra=ntmp, nfol=b.nfol, mesa=b.mesa, uaut=b.uaut,
-                                                                      mtvo=b.mtvo, usrn=u.usuario,
-                                                                      sesion_id=u.sesion_id))
+        r = invocar(self._gw.reimprimir_comanda, ReimprimirComandaReq(
+            ntra=ntmp, nfol=b.nfol, mesa=b.mesa, uaut=AUTORIZADOR_REIMPRESION, mtvo=MOTIVO_REIMPRESION,
+            usrn=u.usuario, sesion_id=u.sesion_id))
         return self._resultado(r, ntmp, "reimprimir la comanda")
 
     # ───────────── Internos ─────────────
     def _validar_autorizador(self, u: Usuario, uaut: str, clave: str) -> None:
         uaut = uaut.strip().upper()
-        if uaut == u.usuario.strip().upper():
+        if uaut == u.usuario.strip().upper() and self._exige_otro():
             raise Forbidden("El autorizador debe ser otra persona.", "AUTORIZADOR_IGUAL")
         if self._bloqueo is not None:
             self._bloqueo.exigir_libre(uaut)
@@ -81,16 +89,18 @@ class AdministrarComandasService:
         if self._bloqueo is not None:
             self._bloqueo.limpiar(uaut)
 
-    def _validar_pedido(self, nfol: int, mesa: str, mtvo: int, items: list[ItemComandaRef]) -> None:
-        """El sistema antiguo dejaba elegir solo comandas vigentes de la mesa y un motivo de la tabla (el servicio de comandas
-        lo volvía a comprobar). Aquí se exige antes de escribir nada, para que no se pueda tocar una comanda ajena al folio."""
+    def _validar_motivo(self, mtvo: int) -> None:
+        if mtvo not in {int(m["codigo"]) for m in self._repo.motivos_eliminacion()}:
+            raise ValidationFailed("El motivo indicado no existe.", "MOTIVO_INVALIDO")
+
+    def _validar_pedido(self, nfol: int, mesa: str, items: list[ItemComandaRef]) -> None:
+        """El sistema antiguo dejaba elegir solo comandas vigentes de la mesa (el servicio de comandas lo volvía a
+        comprobar). Aquí se exige antes de escribir nada, para que no se pueda tocar una comanda ajena al folio."""
         mesa_folio = self._repo.mesa_del_folio_abierto(nfol)
         if mesa_folio is None:
             raise NotFound(f"NO EXISTE FOLIO: {nfol}", "FOLIO_NO_EXISTE")
         if mesa_folio != mesa.strip():
             raise Conflict(f"El folio {nfol} no pertenece a la mesa {mesa}.", "MESA_NO_COINCIDE")
-        if mtvo not in {int(m["codigo"]) for m in self._repo.motivos_eliminacion()}:
-            raise ValidationFailed("El motivo indicado no existe.", "MOTIVO_INVALIDO")
         vigentes = {(int(d["ncom"]), int(d["item"])) for d in self._repo.detalle_vigente(nfol)}
         if any((i.ncom, i.item) not in vigentes for i in items):
             raise ValidationFailed("Hay productos que no son de comandas vigentes de este folio.", "ITEMS_NO_VIGENTES")

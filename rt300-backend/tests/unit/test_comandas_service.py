@@ -135,8 +135,7 @@ def test_la_mesa_debe_ser_la_del_folio():
 
 def test_reimprimir_tambien_exige_items_vigentes_del_folio():
     repo = RepoComandas(autorizador=Autorizador("SUP", "314580", False))
-    b = ReimprimirComandaIn.model_validate({"nfol": 1, "mesa": "M1", "uaut": "sup", "cont": "123456", "mtvo": 1,
-                                           "items": [{"ncom": 999, "item": 1}]})
+    b = ReimprimirComandaIn.model_validate({"nfol": 1, "mesa": "M1", "items": [{"ncom": 999, "item": 1}]})
     with pytest.raises(ValidationFailed):
         AdministrarComandasService(repo, FakeUow(), GatewayProgramable()).reimprimir(GARZON, b)
     assert repo.tmp == []

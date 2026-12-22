@@ -96,7 +96,8 @@ def armar_comanda_service() -> ArmarComandaService:
 
 def administrar_comandas_service() -> AdministrarComandasService:
     bloqueo = BloqueoAutorizador(current_app.config["APP_CONFIG"].revocados_db)
-    return AdministrarComandasService(SqlComandasRepository(get_db()), _uow(), _gateway(), bloqueo)
+    return AdministrarComandasService(SqlComandasRepository(get_db()), _uow(), _gateway(), bloqueo,
+                                      exige_otro_autorizador=negocio_service().exige_otro_autorizador)
 
 
 def cuentas_service() -> CuentasService:

@@ -3,8 +3,6 @@ import { ListaDesplegable } from '@/shared/ui/ListaDesplegable'
 import { Modal } from '@/shared/ui/Modal'
 import type { MotivoComanda } from '../types'
 
-export type AccionComanda = 'reimprimir' | 'eliminar'
-
 export interface AutorizacionComanda {
   uaut: string
   cont: string
@@ -12,7 +10,6 @@ export interface AutorizacionComanda {
 }
 
 interface AutorizarComandaProps {
-  accion: AccionComanda
   cantidad: number
   motivos: MotivoComanda[]
   enviando: boolean
@@ -24,14 +21,12 @@ const campo =
   'h-12 w-full rounded-xl border border-line bg-surface px-3 text-base outline-none transition placeholder:text-muted focus:border-primary focus:ring-4 focus:ring-primary/10 short:h-10'
 
 export function AutorizarComanda({
-  accion,
   cantidad,
   motivos,
   enviando,
   alConfirmar,
   alCancelar,
 }: AutorizarComandaProps) {
-  const eliminar = accion === 'eliminar'
   const [uaut, setUaut] = useState('')
   const [cont, setCont] = useState('')
   const [motivo, setMotivo] = useState('')
@@ -48,7 +43,7 @@ export function AutorizarComanda({
     })
   }
 
-  const titulo = eliminar ? 'Eliminar productos' : 'Reimprimir productos'
+  const titulo = 'Eliminar productos'
 
   return (
     <Modal open onClose={enviando ? () => undefined : alCancelar} title={titulo} capa="z-[90]">
@@ -116,11 +111,9 @@ export function AutorizarComanda({
             <button
               type="submit"
               disabled={!valido || enviando}
-              className={`h-12 cursor-pointer rounded-xl font-bold text-white transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 short:h-10 ${
-                eliminar ? 'bg-danger' : 'bg-primary'
-              }`}
+              className="h-12 cursor-pointer rounded-xl bg-danger font-bold text-white transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 short:h-10"
             >
-              {enviando ? 'Procesando...' : eliminar ? 'Eliminar' : 'Reimprimir'}
+              {enviando ? 'Procesando...' : 'Eliminar'}
             </button>
           </div>
         </div>

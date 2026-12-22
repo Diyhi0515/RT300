@@ -6,6 +6,9 @@ interface EstadoPedidos {
   seleccionada: string | null
   cuentaActiva: number | null
   aperturas: number
+  /** Última apertura cuya hoja cerró el usuario; vive aquí para recordarlo al volver a Pedidos. */
+  cerradaEn: number
+  cerrarHoja: () => void
   elegirArea: (id: string) => void
   seleccionar: (codigo: string | null) => void
   marcar: (codigo: string) => void
@@ -18,6 +21,7 @@ const estadoInicial = () => ({
   seleccionada: null,
   cuentaActiva: null,
   aperturas: 0,
+  cerradaEn: 0,
 })
 
 export const usePedidos = create<EstadoPedidos>((set, get) => ({
@@ -29,6 +33,7 @@ export const usePedidos = create<EstadoPedidos>((set, get) => ({
       cuentaActiva: null,
       aperturas: codigo ? get().aperturas + 1 : get().aperturas,
     }),
+  cerrarHoja: () => set({ cerradaEn: get().aperturas }),
   marcar: (codigo) => set({ seleccionada: codigo, cuentaActiva: null }),
   abrirCuenta: (numero) => set({ cuentaActiva: numero }),
   mostrarMesa: (codigo, areaId) =>

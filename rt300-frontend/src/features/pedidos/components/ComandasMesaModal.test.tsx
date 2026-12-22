@@ -47,7 +47,7 @@ describe('ComandasMesaModal', () => {
     expect(screen.getByRole('button', { name: 'Eliminar' })).toBeDisabled()
   })
 
-  it('reimprimir envía solo comanda, item, motivo y autorizador, sin clave', async () => {
+  it('reimprimir solo pide confirmar y envía comanda e item, sin autorizador', async () => {
     let cuerpo: Record<string, unknown> | null = null
     responderLista()
     servidor.use(
@@ -61,22 +61,12 @@ describe('ComandasMesaModal', () => {
     await usuario.click(await screen.findByLabelText('Elegir AGUA VITAL 600 ML'))
     await usuario.click(screen.getByRole('button', { name: 'Reimprimir' }))
 
-    await usuario.click(await screen.findByRole('button', { name: 'Motivo' }))
-    await usuario.click(screen.getByRole('button', { name: 'CLIENTE NO LO QUIERE' }))
-    await usuario.type(screen.getByLabelText('Usuario autorizador'), 'sup1')
-    expect(screen.getAllByRole('button', { name: 'Reimprimir' }).at(-1)).toBeDisabled()
-    await usuario.type(screen.getByLabelText('Clave del autorizador'), 'secreta')
+    await screen.findByRole('dialog', { name: 'Reimprimir productos' })
+    expect(screen.queryByLabelText('Clave del autorizador')).toBeNull()
     await usuario.click(screen.getAllByRole('button', { name: 'Reimprimir' }).at(-1)!)
 
     await waitFor(() => expect(cuerpo).not.toBeNull())
-    expect(cuerpo).toEqual({
-      nfol: 500,
-      mesa: 'HPB02',
-      uaut: 'SUP1',
-      cont: 'secreta',
-      mtvo: 2,
-      items: [{ ncom: 1001, item: 2 }],
-    })
+    expect(cuerpo).toEqual({ nfol: 500, mesa: 'HPB02', items: [{ ncom: 1001, item: 2 }] })
   })
 
   it('eliminar exige la clave del autorizador, que va como campo de contraseña', async () => {

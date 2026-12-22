@@ -250,13 +250,15 @@ export interface ReferenciaItemComanda {
 export interface DatosReimprimirComandas {
   nfol: number
   mesa: string
-  uaut: string
-  cont: string
-  mtvo: number
   items: ReferenciaItemComanda[]
 }
 
-export type DatosEliminarComandas = DatosReimprimirComandas
+/** Eliminar, a diferencia de reimprimir, pide usuario y clave de un autorizador y un motivo. */
+export interface DatosEliminarComandas extends DatosReimprimirComandas {
+  uaut: string
+  cont: string
+  mtvo: number
+}
 
 export const reimprimirComandas = async (datos: DatosReimprimirComandas) => {
   const { data } = await http.post('/comandas/reimprimir', datos)

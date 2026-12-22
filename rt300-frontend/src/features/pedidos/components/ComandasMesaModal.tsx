@@ -5,7 +5,8 @@ import { notificar } from '@/shared/avisos/almacen'
 import { Modal } from '@/shared/ui/Modal'
 import { useComandasMesa, useEliminarComandas, useReimprimirComandas } from '../hooks'
 import type { ItemComandaMesa } from '../types'
-import { AutorizarComanda, type AccionComanda, type AutorizacionComanda } from './AutorizarComanda'
+import { AutorizarComanda, type AutorizacionComanda } from './AutorizarComanda'
+import { ConfirmarAccion } from './ConfirmarAccion'
 
 interface ComandasMesaModalProps {
   abierto: boolean
@@ -21,7 +22,7 @@ export function ComandasMesaModal({ abierto, folio, mesa, alCerrar }: ComandasMe
   const reimprimir = useReimprimirComandas()
   const eliminar = useEliminarComandas()
   const [elegidos, setElegidos] = useState<Set<string>>(new Set())
-  const [accion, setAccion] = useState<AccionComanda | null>(null)
+  const [accion, setAccion] = useState<'reimprimir' | 'eliminar' | null>(null)
   const [intentos, setIntentos] = useState(0)
 
   const comandas = consulta.data?.comandas ?? []
@@ -49,29 +50,38 @@ export function ComandasMesaModal({ abierto, folio, mesa, alCerrar }: ComandasMe
     })
   }
 
-  const confirmar = async ({ uaut, cont, mtvo }: AutorizacionComanda) => {
-    if (!accion || procesando || seleccion.length === 0) return
-    const base = {
-      nfol: folio,
-      mesa,
-      uaut,
-      cont,
-      mtvo,
-      items: seleccion.map((i) => ({ ncom: i.comanda, item: i.item })),
-    }
+  const pedido = () => ({
+    nfol: folio,
+    mesa,
+    items: seleccion.map((i) => ({ ncom: i.comanda, item: i.item })),
+  })
+
+  const terminar = (mensaje: string) => {
+    notificar.exito(mensaje, `Mesa ${mesa}`)
+    setElegidos(new Set())
+    setAccion(null)
+  }
+
+  const reimprimirElegidos = async () => {
+    setAccion(null)
+    if (procesando || seleccion.length === 0) return
     try {
-      if (accion === 'eliminar') await eliminar.mutateAsync(base)
-      else await reimprimir.mutateAsync(base)
+      await reimprimir.mutateAsync(pedido())
+    } catch {
+      return
+    }
+    terminar('Se envió a reimprimir.')
+  }
+
+  const eliminarElegidos = async (autorizacion: AutorizacionComanda) => {
+    if (procesando || seleccion.length === 0) return
+    try {
+      await eliminar.mutateAsync({ ...pedido(), ...autorizacion })
     } catch {
       setIntentos((n) => n + 1)
       return
     }
-    notificar.exito(
-      accion === 'eliminar' ? 'Los productos se eliminaron.' : 'Se envió a reimprimir.',
-      `Mesa ${mesa}`,
-    )
-    setElegidos(new Set())
-    setAccion(null)
+    terminar('Los productos se eliminaron.')
   }
 
   return (
@@ -86,7 +96,7 @@ export function ComandasMesaModal({ abierto, folio, mesa, alCerrar }: ComandasMe
           <div className="shrink-0 border-b border-line bg-gradient-to-r from-club-pc/15 via-club-pc/5 to-transparent px-5 py-4 pr-14">
             <h3 className="text-lg font-extrabold leading-tight">Comandas de la mesa {mesa}</h3>
             <p className="text-xs text-muted">
-              Elige los productos y luego reimprímelos o elimínalos con un autorizador.
+              Elige los productos para reimprimirlos, o elimínalos con un autorizador.
             </p>
           </div>
 
@@ -195,17 +205,25 @@ export function ComandasMesaModal({ abierto, folio, mesa, alCerrar }: ComandasMe
         </div>
       </Modal>
 
-      {accion && (
+      {accion === 'eliminar' && (
         <AutorizarComanda
-          key={`${accion}-${intentos}`}
-          accion={accion}
+          key={intentos}
           cantidad={seleccion.length}
           motivos={motivos}
           enviando={procesando}
-          alConfirmar={(datos) => void confirmar(datos)}
+          alConfirmar={(datos) => void eliminarElegidos(datos)}
           alCancelar={() => setAccion(null)}
         />
       )}
+
+      <ConfirmarAccion
+        abierto={accion === 'reimprimir'}
+        titulo="Reimprimir productos"
+        mensaje={`Se volverá a imprimir en cocina: ${seleccion.length} ${seleccion.length === 1 ? 'producto' : 'productos'}.`}
+        textoConfirmar="Reimprimir"
+        alCancelar={() => setAccion(null)}
+        alConfirmar={() => void reimprimirElegidos()}
+      />
     </>
   )
 }

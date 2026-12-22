@@ -86,3 +86,32 @@ def test_una_fila_vacia_cuenta_como_sin_nombre(monkeypatch):
     for fila in (None, {"nombre": ""}, {"nombre": None}):
         monkeypatch.setattr(repo, "_one", lambda *a, fila=fila, **k: fila)
         assert repo.nombre() is None
+
+
+# ───────────── reglas de negocio ─────────────
+def test_la_regla_del_autorizador_nace_apagada(tmp_path):
+    assert servicio(tmp_path).reglas(ADMIN) == {"autorizador_distinto": False}
+
+
+def test_el_administrador_la_enciende_y_la_apaga(tmp_path):
+    assert servicio(tmp_path).cambiar_reglas(ADMIN, True) == {"autorizador_distinto": True}
+    assert servicio(tmp_path).exige_otro_autorizador() is True          # quedó guardada
+    assert servicio(tmp_path).cambiar_reglas(ADMIN, False) == {"autorizador_distinto": False}
+
+
+def test_un_garzon_no_puede_cambiar_las_reglas(tmp_path):
+    with pytest.raises(Forbidden):
+        servicio(tmp_path).cambiar_reglas(GARZON, False)
+    with pytest.raises(Forbidden):
+        servicio(tmp_path).reglas(GARZON)
+
+
+def test_si_no_se_puede_leer_la_regla_se_exige_el_control(tmp_path):
+    (tmp_path / "datos").mkdir()
+    (tmp_path / "datos" / "ajustes.sqlite").write_bytes(b"esto no es sqlite" * 20)
+    assert servicio(tmp_path).exige_otro_autorizador() is True
+
+
+@pytest.mark.parametrize("metodo", ["get", "put"])
+def test_las_reglas_piden_sesion(cliente, metodo):  # noqa: F811
+    assert getattr(cliente, metodo)("/api/v1/negocio/reglas").status_code == 401

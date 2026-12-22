@@ -134,7 +134,7 @@ sequenceDiagram
 
 - **El JWT lleva:** `usuario`, `local (cloc)`, `almacén (calm)`, `rol`. **Nunca la clave.**
 - Roles previstos: `garzon`, `cajero`, `admin`. Se derivan de `rturt` / datos de `adusr` (por confirmar).
-- Acciones sensibles (eliminar y reimprimir comanda) exigen además **usuario autorizador + clave** en el cuerpo (`uaut`, `cont`); el backend la **verifica antes de escribir** en `rttmp`. El autorizador debe ser otra persona distinta de quien pide (`403 AUTORIZADOR_IGUAL`) y cinco claves incorrectas en 15 minutos bloquean a ese autorizador (`429 AUTORIZADOR_BLOQUEADO`; el contador se guarda en `bloqueo_autorizador.sqlite`, junto a `REVOCADOS_DB`). El hash de `adusr` es el heredado y sigue siendo débil: el bloqueo es una mitigación.
+- Eliminar comanda exige además **usuario autorizador + clave** en el cuerpo (`uaut`, `cont`); el backend la **verifica antes de escribir** en `rttmp`. Por defecto el autorizador puede ser el mismo usuario, como en el original; el administrador puede exigir otra persona en Ajustes → Reglas de negocio (`PUT /negocio/reglas`, `403 AUTORIZADOR_IGUAL`). Además, cinco claves incorrectas en 15 minutos bloquean a ese autorizador (`429 AUTORIZADOR_BLOQUEADO`; el contador se guarda en `bloqueo_autorizador.sqlite`, junto a `REVOCADOS_DB`). El hash de `adusr` es el heredado y sigue siendo débil: el bloqueo es una mitigación.
 - Usuario inexistente, sin acceso a pedidos, sin clave o clave errónea devuelven **el mismo mensaje** (no se revela qué usuarios existen). Los motivos de configuración (deshabilitado, sin local…) solo se informan tras una clave correcta.
 - `POST /auth/logout` **revoca** el token de acceso (cabecera `Authorization`, si hay) y el de renovación (cookie `rt300_rt`), y borra la cookie. Nunca falla por un token vencido. Los revocados se guardan en SQLite (o Redis con `REDIS_URL`).
 - **Cookie de renovación:** `HttpOnly; SameSite=Strict; Path=/api/v1/auth`, `Secure` fuera de desarrollo (`COOKIE_SECURE` lo fuerza). `/auth/refresh` y `/auth/logout` exigen la cabecera `X-Requested-With: rt300` (defensa CSRF) y responden `403 CSRF` sin ella. CORS permite credenciales solo a los orígenes de `CORS_ORIGINS`.
@@ -207,7 +207,7 @@ Todas las rutas llevan el prefijo `/api/v1` y requieren una sesión autenticada.
 | `GET /folios/{nfol}/comandas` | Lista las comandas vigentes del folio. Recibe `mesa` en la consulta. Una mesa válida sin comandas devuelve `200` con `comandas`, `detalle` y `motivos` vacíos. |
 | `GET  /comandas/motivos-eliminacion` | `rtmtr` |
 | `POST /comandas/eliminar` | `f1000_eliminar_comanda_rt300a` (el backend valida la clave del autorizador) |
-| `POST /comandas/reimprimir` | `f1000_reimprimir_comanda_rt300a` (motivo, usuario autorizador y su clave). |
+| `POST /comandas/reimprimir` | `f1000_reimprimir_comanda_rt300a`. Sin autorizador: como el original, al servicio van `uaut="SAI"` y `mtvo=1`. |
 
 La clave de idempotencia es una cadena de 32 dígitos hexadecimales en minúscula. El frontend la envía al registrar y verificar. El alta conserva compatibilidad con clientes que omiten la cabecera, cuyas solicitudes se procesan como envíos independientes.
 

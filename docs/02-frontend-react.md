@@ -75,7 +75,7 @@ flowchart LR
 | `/folios/:folio/cuentas` | Cuentas y clientes | clientes | autenticado |
 | `/folios/:folio/cuentas/:cuenta/estado` | Estado de cuenta / imprimir | cuentas | autenticado |
 
-El botón **ADMIN** (eliminar/reimprimir) solo se muestra con rol `admin`/`cajero` y siempre pide autorización en el backend.
+El botón **ADMIN** (eliminar/reimprimir) solo se muestra con rol `admin`/`cajero`; eliminar pide autorización en el backend y reimprimir no, como en el sistema anterior.
 
 ### Estado de la conexión con el backend
 

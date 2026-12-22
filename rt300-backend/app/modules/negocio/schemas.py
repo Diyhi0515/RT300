@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StrictBool, field_validator
 
 from ...core.respuesta import Salida
 
@@ -27,3 +27,11 @@ class AjusteNombreOut(Salida):
     nombre: str | None = None
     nombre_base: str | None = None
     personalizado: bool
+
+
+class ReglasIn(BaseModel):
+    autorizador_distinto: StrictBool
+
+
+class ReglasOut(Salida):
+    autorizador_distinto: bool
