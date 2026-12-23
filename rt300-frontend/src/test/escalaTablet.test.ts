@@ -20,9 +20,9 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('escala en tablets', () => {
   it.each([
-    ['tablet vertical', 800, 1280],
-    ['tablet horizontal', 1280, 800],
-    ['iPad', 768, 1024],
+    ['tablet del restaurante vertical', 610, 976],
+    ['tablet del restaurante horizontal', 976, 610],
+    ['tablet de 7 pulgadas', 600, 960],
   ])('%s se muestra a 75 %%', (_nombre, ancho, alto) => {
     cargarEn(ancho, alto, true)
 
@@ -32,7 +32,11 @@ describe('escala en tablets', () => {
   it.each([
     ['celular vertical', 390, 844, true],
     ['celular horizontal', 844, 390, true],
+    ['celular grande', 480, 1040, true],
+    ['iPad', 768, 1024, true],
+    ['tablet grande', 800, 1280, true],
     ['computadora', 1920, 1080, false],
+    ['ventana de computadora de 610', 610, 976, false],
   ])('%s no cambia', (_nombre, ancho, alto, tactil) => {
     cargarEn(ancho, alto, tactil)
 
